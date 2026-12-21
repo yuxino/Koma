@@ -215,6 +215,12 @@ app.delete("/api/admin/jobs/:id", async (request: FastifyRequest<{ Params: { id:
   return reply.code(204).send();
 });
 
+app.post("/api/admin/jobs/:id/subtitles", { bodyLimit: 16 * 1024 }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+  reply.header("cache-control", "no-store");
+  if (!requireAdminMutation(request, reply)) return;
+  return sendJobSubtitles(request, reply, { allowByok: false });
+});
+
 app.get("/api/my/providers", async (request, reply) => {
   const user = await requireAccount(request, reply);
   if (!user) return;
@@ -440,6 +446,10 @@ app.post("/api/jobs/:id/subtitles", { bodyLimit: 16 * 1024 }, async (request: Fa
   reply.header("cache-control", "no-store");
   if (!viewerMutationHeader(request)) return reply.code(403).send({ error: "用户请求校验失败。" });
   if (!(await canAccessJob(request, request.params.id)).allowed) return reply.code(404).send({ error: "找不到这次分析。" });
+  return sendJobSubtitles(request, reply, { allowByok: true });
+});
+
+async function sendJobSubtitles(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply, options: { allowByok: boolean }) {
   const job = await loadJob(request.params.id);
   if (!job) return reply.code(404).send({ error: "找不到这次分析。" });
   if (job.status !== "done" || !job.result) return reply.code(409).send({ error: "字幕还没有准备好。" });
@@ -455,12 +465,13 @@ app.post("/api/jobs/:id/subtitles", { bodyLimit: 16 * 1024 }, async (request: Fa
   const cached = job.result.subtitleTracks?.[targetLanguage];
   if (cached) return reply.send(cached);
 
-  const secrets = byokSecrets(body?.byok);
+  const byok = options.allowByok ? body?.byok : undefined;
+  const secrets = options.allowByok ? byokSecrets(byok) : [];
   try {
     const cues = job.result.transcript || [];
     const sourceLanguage = cues.length ? detectTranscriptLanguage(cues) : "en";
     const providers = cues.length && needsSubtitleTranslation(sourceLanguage, targetLanguage)
-      ? await resolveProvidersFromByok(body?.byok)
+      ? (options.allowByok ? await resolveProvidersFromByok(byok) : getRuntimeProviders())
       : { vision: getRuntimeProviders().vision };
     const translated = await translateSubtitles({
       cues,
@@ -474,7 +485,7 @@ app.post("/api/jobs/:id/subtitles", { bodyLimit: 16 * 1024 }, async (request: Fa
     if ((error as { name?: string }).name === "AbortError") return;
     return reply.code(statusCodeOf(error) || 502).send({ error: scrubSecrets(publicErrorMessage(error), secrets) });
   }
-});
+}
 
 async function sendStoredObject(request: FastifyRequest, reply: FastifyReply, key: string, mimeType: string, disposition?: string) {
   try {
