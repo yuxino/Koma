@@ -1,3 +1,5 @@
+import { cuesToSrt } from "../../../server/shared/subtitles.js";
+
 export interface SearchableJob {
   title: string;
   sourceTitle?: string;
@@ -33,12 +35,7 @@ function timestamp(ms: number, srt = false): string {
 
 /** Produce portable SRT without changing the original transcript or its timing. */
 export function transcriptToSrt(lines: readonly ExportTranscriptLine[]): string {
-  return lines.filter((line) => line.text.trim()).map((line, index) => {
-    const startMs = Math.max(0, line.startMs);
-    const endMs = Math.max(startMs + 1, line.endMs);
-    const text = line.text.replace(/\r\n?/g, "\n").replace(/\n{2,}/g, "\n").trim();
-    return `${index + 1}\n${timestamp(startMs, true)} --> ${timestamp(endMs, true)}\n${text}`;
-  }).join("\n\n") + (lines.some((line) => line.text.trim()) ? "\n" : "");
+  return cuesToSrt(lines);
 }
 
 export function resultToMarkdown(result: ExportResult, language: "en" | "zh"): string {
@@ -66,7 +63,7 @@ export function downloadText(text: string, filename: string, mimeType: string): 
   window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function transcriptMatches(lines: readonly ExportTranscriptLine[], query: string): number[] {
+export function transcriptMatches(lines: readonly (ExportTranscriptLine & { originalText?: string })[], query: string): number[] {
   const normalized = query.trim().toLocaleLowerCase();
-  return normalized ? lines.flatMap((line, index) => line.text.toLocaleLowerCase().includes(normalized) ? [index] : []) : [];
+  return normalized ? lines.flatMap((line, index) => `${line.text} ${line.originalText || ""}`.toLocaleLowerCase().includes(normalized) ? [index] : []) : [];
 }

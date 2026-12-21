@@ -1663,6 +1663,23 @@
   margin-bottom: 14px;
 }
 
+.admin-shell .admin-job-expanded td {
+  border-bottom-color: transparent;
+}
+
+.admin-shell .admin-job-player-row td {
+  padding: 0 14px 16px;
+  background: var(--paper-2);
+}
+
+.admin-shell .admin-inline-player {
+  max-width: 720px;
+}
+
+.admin-shell .admin-inline-player .admin-video-stage video {
+  max-height: 320px;
+}
+
 @media (max-width: 980px) {
   .admin-shell .admin-main {
     width: min(calc(100% - 40px), 840px);

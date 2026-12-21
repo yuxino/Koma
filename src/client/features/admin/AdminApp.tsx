@@ -119,7 +119,7 @@ const copy = {
     asr: "Speech transcription", vision: "Vision analysis", provider: "Provider", model: "Model", baseUrl: "Base URL", apiKey: "API Key",
     keyKeep: "Leave blank to keep the configured key", keyNew: "Paste a server-side API key", configured: "Key configured", missing: "No key",
     sourceAdmin: "Managed in Koma", sourceEnvironment: "Environment defaults", active: "Active jobs", failed: "Failed", total: "History entries", usersCount: "Accounts",
-    status: "Status", created: "Created", pipeline: "Pipeline", action: "Action", view: "Replay", details: "Details", play: "Play", clear: "Delete", empty: "No jobs have been recorded yet.", emptyUsers: "No GitHub accounts have signed in yet.", noMatches: "No records match these filters.",
+    status: "Status", created: "Created", pipeline: "Pipeline", action: "Action", view: "Replay", details: "Details", play: "Play", collapse: "Hide player", clear: "Delete", empty: "No jobs have been recorded yet.", emptyUsers: "No GitHub accounts have signed in yet.", noMatches: "No records match these filters.",
     owner: "Owner", unclaimed: "Unclaimed / legacy", lastActive: "Last active", signedIn: "Signed in", sessionActive: "Active session", sessionIdle: "No active session", jobsCount: "Jobs", videos: "Videos", searchJobs: "Search jobs, owners, or errors", searchUsers: "Search accounts", allStatuses: "All statuses", allUsers: "All accounts", filterActive: "In progress", filterDone: "Complete", filterFailed: "Failed",
     video: "Video", playVideo: "Play video", closePlayer: "Close player", fileSize: "File size", mimeType: "Format",
     videoMissing: "This video file is missing or was deleted.", videoLoading: "Loading video…", videoUnsupported: "This browser cannot play the stored video format.", videoUnauthorized: "Administrator session expired. Sign in again to play this video.", videoFailed: "The video could not be loaded.", playUnavailable: "No stored video is available to play.", tableScrollHint: "Swipe sideways to see owner, status, and actions.",
@@ -142,7 +142,7 @@ const copy = {
     asr: "语音听写", vision: "视觉分析", provider: "Provider", model: "模型", baseUrl: "Base URL", apiKey: "API Key",
     keyKeep: "留空则保留当前已配置的 Key", keyNew: "粘贴只保存在服务端的 API Key", configured: "已配置 Key", missing: "未配置 Key",
     sourceAdmin: "由 Koma 后台管理", sourceEnvironment: "来自环境变量", active: "进行中任务", failed: "失败任务", total: "历史记录", usersCount: "账号",
-    status: "状态", created: "创建时间", pipeline: "模型链路", action: "操作", view: "回看", details: "详情", play: "播放", clear: "删除", empty: "暂时还没有任务记录。", emptyUsers: "还没有 GitHub 账号登录过。", noMatches: "没有符合当前筛选的记录。",
+    status: "状态", created: "创建时间", pipeline: "模型链路", action: "操作", view: "回看", details: "详情", play: "播放", collapse: "收起播放", clear: "删除", empty: "暂时还没有任务记录。", emptyUsers: "还没有 GitHub 账号登录过。", noMatches: "没有符合当前筛选的记录。",
     owner: "所属账号", unclaimed: "未认领 / 旧任务", lastActive: "最近活跃", signedIn: "最近登录", sessionActive: "会话有效", sessionIdle: "无有效会话", jobsCount: "任务", videos: "视频", searchJobs: "搜索任务、账号或失败原因", searchUsers: "搜索账号", allStatuses: "全部状态", allUsers: "全部账号", filterActive: "进行中", filterDone: "已完成", filterFailed: "失败",
     video: "视频", playVideo: "播放视频", closePlayer: "关闭播放器", fileSize: "文件大小", mimeType: "格式",
     videoMissing: "这段视频文件已缺失或被删除。", videoLoading: "正在加载视频…", videoUnsupported: "当前浏览器无法播放这个视频格式。", videoUnauthorized: "管理员登录已失效，请重新登录后再播放。", videoFailed: "视频加载失败。", playUnavailable: "没有可播放的保存视频。", tableScrollHint: "左右滑动可查看账号、状态和操作。",
@@ -168,7 +168,7 @@ export default function AdminApp() {
   const [userQuery, setUserQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<JobStatusFilter>("all");
   const [userFilter, setUserFilter] = useState<string | null>(null);
-  const [playerJob, setPlayerJob] = useState<AdminJob | null>(null);
+  const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<AdminJobDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -196,20 +196,19 @@ export default function AdminApp() {
   }, [session?.authenticated]);
 
   useEffect(() => {
-    if (!selectedJobId && !playerJob) return undefined;
+    if (!selectedJobId) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (playerJob) setPlayerJob(null);
-      else closeJobDetail();
+      closeJobDetail();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [selectedJobId, playerJob]);
+  }, [selectedJobId]);
 
   async function loadDashboard() {
     try {
@@ -236,7 +235,7 @@ export default function AdminApp() {
       ]);
       setJobs(nextJobs.jobs);
       setUsers(nextUsers.users);
-      setPlayerJob((current) => current ? nextJobs.jobs.find((job) => job.id === current.id) || null : current);
+      setExpandedJobId((current) => current && nextJobs.jobs.some((job) => job.id === current && job.mediaAvailable) ? current : null);
     } catch (cause) {
       if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
     }
@@ -253,7 +252,7 @@ export default function AdminApp() {
 
   async function logout() {
     await fetch("/api/admin/session", { method: "DELETE", headers: adminHeaders(), credentials: "same-origin" });
-    setSession((current) => current ? { ...current, authenticated: false } : current); setSettings(null); setForms(null); setJobs([]); setUsers([]); setPlayerJob(null); closeJobDetail();
+    setSession((current) => current ? { ...current, authenticated: false } : current); setSettings(null); setForms(null); setJobs([]); setUsers([]); setExpandedJobId(null); closeJobDetail();
   }
 
   async function saveProviders(event: FormEvent) {
@@ -283,7 +282,7 @@ export default function AdminApp() {
       await fetchJson(`/api/admin/jobs/${encodeURIComponent(id)}`, { method: "DELETE", headers: adminHeaders() });
       setJobs((current) => current.filter((job) => job.id !== id));
       if (selectedJobId === id) closeJobDetail();
-      if (playerJob?.id === id) setPlayerJob(null);
+      if (expandedJobId === id) setExpandedJobId(null);
     } catch (cause) { setError(messageOf(cause)); }
   }
 
@@ -348,36 +347,26 @@ export default function AdminApp() {
             <select value={userFilter || ""} onChange={(event) => setUserFilter(event.target.value || null)} aria-label={t.owner}><option value="">{t.allUsers}</option><option value="unowned">{t.unclaimed}</option>{users.map((user) => <option value={user.id} key={user.id}>{ownerLabel(user, user.login)}</option>)}</select>
           </div>
           <p className="admin-table-hint">{t.tableScrollHint}</p>
-          <div className="job-table-wrap"><table className="job-table admin-job-table"><thead><tr><th>{t.status}</th><th>{t.owner}</th><th>{t.created}</th><th>{t.pipeline}</th><th>{t.action}</th></tr></thead><tbody>{visibleJobs.map((job) => <tr key={job.id}><td><div className="job-title"><StatusDot status={job.status} /><span><strong>{job.title}</strong><small>{job.status} · {job.percent}% · {job.source}{job.durationMs ? ` · ${formatDuration(job.durationMs)}` : ""}{job.error ? ` · ${translateServerError(job.error, language, { preserveUnknown: true })}` : ""}</small></span></div></td><td><span className="admin-owner-cell"><AdminAvatar owner={job.owner} size={28} fallback={t.unclaimed} /><span><strong>{ownerLabel(job.owner, t.unclaimed)}</strong><small>{job.owner ? `@${job.owner.login}` : job.id}</small></span></span></td><td><span className="job-date">{formatDate(job.createdAt, language)}<small>{job.mediaAvailable ? (job.inputMimeType || "video") : t.videoMissing}</small></span></td><td><span className="job-pipeline">{job.asrProvider}<Icon name="arrow-right" size={13} />{job.visionProvider}<small>{job.visionModel || "mock"}</small></span></td><td><span className="job-actions"><button className="secondary-button" type="button" onClick={() => setPlayerJob(job)} disabled={!job.mediaAvailable} title={job.mediaAvailable ? t.playVideo : t.playUnavailable}>{t.play}</button><button className="secondary-button" type="button" onClick={() => void openJobDetail(job.id)}>{t.details}</button><a className="secondary-button" href={`/jobs/${job.id}`} target="_blank" rel="noreferrer">{t.view}</a><button className="danger-button" type="button" onClick={() => void clearJob(job.id)}>{t.clear}</button></span></td></tr>)}{jobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.empty}</td></tr>}{jobs.length > 0 && visibleJobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.noMatches}</td></tr>}</tbody></table></div></section>
+          <div className="job-table-wrap"><table className="job-table admin-job-table"><thead><tr><th>{t.status}</th><th>{t.owner}</th><th>{t.created}</th><th>{t.pipeline}</th><th>{t.action}</th></tr></thead><tbody>{visibleJobs.map((job) => <AdminJobRows key={job.id} job={job} language={language} t={t} videoLabels={videoLabels} expanded={expandedJobId === job.id} onTogglePlay={() => setExpandedJobId((current) => current === job.id ? null : job.id)} onDetails={() => void openJobDetail(job.id)} onDelete={() => void clearJob(job.id)} />)}{jobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.empty}</td></tr>}{jobs.length > 0 && visibleJobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.noMatches}</td></tr>}</tbody></table></div></section>
       </main>}
-    {session?.authenticated && selectedJobId && <JobDetailModal detail={jobDetail} loading={detailLoading} error={detailError} language={language} t={t} jobId={selectedJobId} videoLabels={videoLabels} onClose={closeJobDetail} onPlay={() => { const job = jobs.find((item) => item.id === selectedJobId); if (job) setPlayerJob(job); }} />}
-    {session?.authenticated && playerJob && <VideoPlayerModal job={playerJob} language={language} t={t} videoLabels={videoLabels} onClose={() => setPlayerJob(null)} />}
+    {session?.authenticated && selectedJobId && <JobDetailModal detail={jobDetail} loading={detailLoading} error={detailError} language={language} t={t} jobId={selectedJobId} videoLabels={videoLabels} onClose={closeJobDetail} />}
   </div>;
 }
 
-function VideoPlayerModal({ job, language, t, videoLabels, onClose }: { job: AdminJob; language: Language; t: typeof copy.en | typeof copy.zh; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; onClose: () => void }) {
-  return <div className="modal-backdrop admin-player-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <article className="admin-player-modal" role="dialog" aria-modal="true" aria-labelledby="admin-player-title">
-      <header className="job-detail-header">
-        <div><span>{t.playVideo}</span><h2 id="admin-player-title">{job.title}</h2><p>{job.id}</p></div>
-        <div className="job-detail-header-actions"><button className="modal-close" type="button" onClick={onClose} aria-label={t.closePlayer}><Icon name="close" size={18} /></button></div>
-      </header>
-      <div className="admin-player-body">
-        <div className="admin-player-owner"><AdminAvatar owner={job.owner} fallback={t.unclaimed} /><span><strong>{ownerLabel(job.owner, t.unclaimed)}</strong><small>{job.owner ? `@${job.owner.login}` : t.unclaimed} · {formatDate(job.createdAt, language)}</small></span></div>
-        <AdminVideoPlayer jobId={job.id} mediaAvailable={job.mediaAvailable} mimeType={job.inputMimeType} videoUrl={job.videoUrl} labels={videoLabels} />
-        <div className="job-detail-meta">
-          <DetailMetric label={t.status} value={`${job.status} · ${job.percent}%`} />
-          <DetailMetric label={t.duration} value={job.durationMs ? formatDuration(job.durationMs) : "—"} />
-          <DetailMetric label={t.mimeType} value={job.inputMimeType || "—"} />
-          <DetailMetric label={t.pipeline} value={`${job.asrProvider} → ${job.visionProvider}`} />
-        </div>
-        {job.error && <p className="admin-error" role="alert">{translateServerError(job.error, language, { preserveUnknown: true })}</p>}
-      </div>
-    </article>
-  </div>;
+function AdminJobRows({ job, language, t, videoLabels, expanded, onTogglePlay, onDetails, onDelete }: { job: AdminJob; language: Language; t: typeof copy.en | typeof copy.zh; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; expanded: boolean; onTogglePlay: () => void; onDetails: () => void; onDelete: () => void }) {
+  return <>
+    <tr className={expanded ? "admin-job-expanded" : undefined}>
+      <td><div className="job-title"><StatusDot status={job.status} /><span><strong>{job.title}</strong><small>{job.status} · {job.percent}% · {job.source}{job.durationMs ? ` · ${formatDuration(job.durationMs)}` : ""}{job.error ? ` · ${translateServerError(job.error, language, { preserveUnknown: true })}` : ""}</small></span></div></td>
+      <td><span className="admin-owner-cell"><AdminAvatar owner={job.owner} size={28} fallback={t.unclaimed} /><span><strong>{ownerLabel(job.owner, t.unclaimed)}</strong><small>{job.owner ? `@${job.owner.login}` : job.id}</small></span></span></td>
+      <td><span className="job-date">{formatDate(job.createdAt, language)}<small>{job.mediaAvailable ? (job.inputMimeType || "video") : t.videoMissing}</small></span></td>
+      <td><span className="job-pipeline">{job.asrProvider}<Icon name="arrow-right" size={13} />{job.visionProvider}<small>{job.visionModel || "mock"}</small></span></td>
+      <td><span className="job-actions"><button className="secondary-button" type="button" onClick={onTogglePlay} disabled={!job.mediaAvailable} aria-expanded={expanded} title={job.mediaAvailable ? t.playVideo : t.playUnavailable}>{expanded ? t.collapse : t.play}</button><button className="secondary-button" type="button" onClick={onDetails}>{t.details}</button><a className="secondary-button" href={`/jobs/${job.id}`} target="_blank" rel="noreferrer">{t.view}</a><button className="danger-button" type="button" onClick={onDelete}>{t.clear}</button></span></td>
+    </tr>
+    {expanded && <tr className="admin-job-player-row"><td colSpan={5}><div className="admin-inline-player"><AdminVideoPlayer jobId={job.id} mediaAvailable={job.mediaAvailable} mimeType={job.inputMimeType} videoUrl={job.videoUrl} labels={videoLabels} /></div></td></tr>}
+  </>;
 }
 
-function JobDetailModal({ detail, loading, error, language, t, jobId, videoLabels, onClose, onPlay }: { detail: AdminJobDetail | null; loading: boolean; error: string; language: Language; t: typeof copy.en | typeof copy.zh; jobId: string; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; onClose: () => void; onPlay: () => void }) {
+function JobDetailModal({ detail, loading, error, language, t, jobId, videoLabels, onClose }: { detail: AdminJobDetail | null; loading: boolean; error: string; language: Language; t: typeof copy.en | typeof copy.zh; jobId: string; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; onClose: () => void }) {
   const spec = detail?.analysisSpec || {};
   const custom = Boolean(spec.instruction || spec.outputSchema !== undefined || spec.artifactFormats?.length);
   const result = detail?.result;
@@ -385,7 +374,7 @@ function JobDetailModal({ detail, loading, error, language, t, jobId, videoLabel
     <article className="job-detail-modal" role="dialog" aria-modal="true" aria-labelledby="job-detail-title">
       <header className="job-detail-header">
         <div><span>{t.jobDetails}</span><h2 id="job-detail-title">{detail?.title || jobId}</h2><p>{detail?.id || jobId}</p></div>
-        <div className="job-detail-header-actions">{detail?.mediaAvailable && <button className="secondary-button" type="button" onClick={onPlay}>{t.play}</button>}{detail && <a className="secondary-button" href={`/jobs/${detail.id}`} target="_blank" rel="noreferrer">{t.fullReplay}</a>}<button className="modal-close" type="button" onClick={onClose} aria-label={t.closeDetails}><Icon name="close" size={18} /></button></div>
+        <div className="job-detail-header-actions">{detail && <a className="secondary-button" href={`/jobs/${detail.id}`} target="_blank" rel="noreferrer">{t.fullReplay}</a>}<button className="modal-close" type="button" onClick={onClose} aria-label={t.closeDetails}><Icon name="close" size={18} /></button></div>
       </header>
       <div className="job-detail-body">
         {loading ? <div className="job-detail-loading"><div className="admin-loader" /><p>{t.loadingDetails}</p></div>

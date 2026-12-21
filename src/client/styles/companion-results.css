@@ -276,6 +276,16 @@
 .app-shell.companion-ui .result-layout .panel-heading h2 { margin: 7px 0 8px; font-family: var(--font-ui); font-size: 24px; font-weight: 500; letter-spacing: -.02em; line-height: 1.5; }
 .app-shell.companion-ui .result-layout .panel-heading p { font-size: 13px; line-height: 1.75; }
 .app-shell.companion-ui .result-layout .live-dot { width: 7px; height: 7px; margin-top: 7px; background: var(--ink-2); box-shadow: none; animation: none; }
+.app-shell.companion-ui .result-layout .subtitle-toolbar { display: grid; gap: 10px; padding: 14px 20px 0; }
+.app-shell.companion-ui .result-layout .subtitle-toolbar label { display: grid; gap: 6px; color: var(--ink-2); font-size: 12px; }
+.app-shell.companion-ui .result-layout .subtitle-toolbar select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.app-shell.companion-ui .result-layout .subtitle-toolbar label.subtitle-bilingual { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 32px; }
+.app-shell.companion-ui .result-layout .subtitle-bilingual input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+.app-shell.companion-ui .result-layout .subtitle-export { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-shell.companion-ui .result-layout .subtitle-export button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.app-shell.companion-ui .result-layout .subtitle-status, .app-shell.companion-ui .result-layout .transcript-original { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.app-shell.companion-ui .result-layout .video-subtitle small { display: block; margin-top: 4px; color: #d8d6d0; font-size: 12px; line-height: 1.5; }
+.app-shell.companion-ui .result-layout .video-stage-player video::cue { color: transparent; background: transparent; }
 .app-shell.companion-ui .result-layout .transcript-search { padding: 16px 20px; }
 .app-shell.companion-ui .result-layout .transcript-search input { padding-inline: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-size: 14px; }
 .app-shell.companion-ui .result-layout .transcript-search-controls { gap: 8px; margin-top: 10px; }
