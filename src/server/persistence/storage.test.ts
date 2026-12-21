@@ -31,6 +31,8 @@ describe("persistent storage", () => {
     expect(await storage.readStoredText(`${prefix}/artifacts/0-report.md`)).toBe("# report");
     const object = await storage.storedObjectInfo(`${prefix}/video/source.mp4`);
     expect(object).toMatchObject({ size: 11 });
+    expect(await storage.storedObjectSize(`${prefix}/video/source.mp4`)).toBe(11);
+    expect(await storage.storedObjectSize(`${prefix}/video/missing.mp4`)).toBeNull();
 
     await storage.deleteStoredPrefix(prefix);
     await expect(storage.storedObjectInfo(`${prefix}/video/source.mp4`)).rejects.toThrow();

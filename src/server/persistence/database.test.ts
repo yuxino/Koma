@@ -75,4 +75,32 @@ describe("database adapter", () => {
     expect(await database.readJobOwner("job-1")).toBeNull();
     await database.closeDatabase();
   });
+
+  it("lists admin accounts and job owners without exposing provider secrets", async () => {
+    const database = await loadSqliteDatabase();
+    await database.saveAccount({ id: "42", login: "mimi", name: "Mimi", avatarUrl: "https://avatars.githubusercontent.com/u/42" }, 2000);
+    await database.saveAccountSession("session-hash", "42", Date.now() + 60_000);
+    await database.writeJobRecord({
+      id: "job-owned", source: "upload", title: "owned.mp4", status: "done", stage: "done", percent: 100, detail: "done",
+      language: "zh", analysisSpec: {}, result: { durationMs: 4500, summary: "ok" },
+      asrProvider: "mock", asrModel: "mock", visionProvider: "mock", visionModel: "mock",
+      createdAt: 3000, updatedAt: 3500, completedAt: 3500, storagePrefix: "koma/jobs/job-owned",
+      inputObjectKey: "koma/jobs/job-owned/video/source.mp4", inputMimeType: "video/mp4", mediaAvailable: true, error: null
+    });
+    await database.writeJobAccount("job-owned", "42");
+    await database.writeJobRecord({
+      id: "job-legacy", source: "url", title: "legacy.mp4", status: "failed", stage: "failed", percent: 100, detail: "failed",
+      language: "en", analysisSpec: {}, result: null,
+      asrProvider: "mock", asrModel: "mock", visionProvider: "mock", visionModel: "mock",
+      createdAt: 2500, updatedAt: 2600, completedAt: 2600, storagePrefix: "koma/jobs/job-legacy",
+      inputObjectKey: null, inputMimeType: null, mediaAvailable: false, error: "download failed"
+    });
+    const users = await database.listAdminAccounts();
+    const jobs = await database.listAdminJobHistory();
+    expect(users).toMatchObject([{ id: "42", login: "mimi", avatarUrl: "https://avatars.githubusercontent.com/u/42", jobCount: 1, videoCount: 1, hasActiveSession: true }]);
+    expect(jobs.find((job) => job.id === "job-owned")).toMatchObject({ durationMs: 4500, inputMimeType: "video/mp4", owner: { id: "42", login: "mimi" } });
+    expect(jobs.find((job) => job.id === "job-legacy")?.owner).toBeNull();
+    expect(await database.readAccount("42")).toMatchObject({ login: "mimi", name: "Mimi" });
+    await database.closeDatabase();
+  });
 });
