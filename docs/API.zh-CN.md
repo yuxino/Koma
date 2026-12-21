@@ -185,8 +185,10 @@ curl -b cookies.txt http://localhost:3000/api/jobs/JOB_ID/extraction
 | `GET` | `/api/admin/settings` | 读取脱敏 Provider 设置 |
 | `PUT` | `/api/admin/settings` | 保存 Provider、模型、Base URL 和可选的新 Key |
 | `POST` | `/api/admin/settings/reset` | 恢复服务器环境变量中的 Provider 配置 |
-| `GET` | `/api/admin/jobs` | 读取最多 200 个永久任务 |
-| `GET` | `/api/admin/jobs/:id` | 读取完整任务要求、Provider 快照和分析结果 |
+| `GET` | `/api/admin/users` | 读取已登录 GitHub 账号的头像、活跃时间和任务/视频数量 |
+| `GET` | `/api/admin/jobs` | 读取最多 200 个永久任务，包含所属账号、时长和管理员视频地址 |
+| `GET` | `/api/admin/jobs/:id` | 读取完整任务要求、Provider 快照、结果、所属账号和媒体信息 |
+| `GET` | `/api/admin/jobs/:id/video` | 仅向管理员流式返回任务视频；本地文件支持 Range 分段请求 |
 | `DELETE` | `/api/admin/jobs/:id` | 停止任务并永久删除数据库记录及整个存储目录 |
 
 设置接口永远不会返回 API Key 明文；只会返回 `keyConfigured` 和类似 `••••1234` 的 `keyHint`。

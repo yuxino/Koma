@@ -183,8 +183,10 @@ Administration endpoints are intended for the same-origin `/admin` console. Afte
 | `GET` | `/api/admin/settings` | Read redacted provider settings |
 | `PUT` | `/api/admin/settings` | Save providers, models, base URLs, and optional replacement keys |
 | `POST` | `/api/admin/settings/reset` | Restore provider settings from server environment variables |
-| `GET` | `/api/admin/jobs` | Read up to 200 persistent jobs |
-| `GET` | `/api/admin/jobs/:id` | Read the complete request, provider snapshot, and result |
+| `GET` | `/api/admin/users` | Read signed-in GitHub accounts with avatar, activity, and job/video counts |
+| `GET` | `/api/admin/jobs` | Read up to 200 persistent jobs, including owner, duration, and admin video URL |
+| `GET` | `/api/admin/jobs/:id` | Read the complete request, provider snapshot, result, owner, and media metadata |
+| `GET` | `/api/admin/jobs/:id/video` | Stream a stored job video for administrators; local files support byte ranges |
 | `DELETE` | `/api/admin/jobs/:id` | Stop a job and permanently remove its database row and storage prefix |
 
 Settings responses never include plaintext API keys; they only expose `keyConfigured` and a last-four-character `keyHint` such as `••••1234`.
