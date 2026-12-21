@@ -3,6 +3,7 @@ import { Icon } from "../../shared/Icon.js";
 import { formatTime } from "../../shared/format.js";
 import { translateServerError } from "../../shared/errors.js";
 import { filterJobs } from "./workspace-utils.js";
+import { startForegroundPolling } from "../../shared/tab-status.js";
 
 export interface LibraryJob {
   id: string;
@@ -64,8 +65,14 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
     }
     setLoading(true);
     void refresh(true);
-    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(false); }, 8000);
-    return () => { controller.abort(); window.clearInterval(interval); };
+    const stopPolling = startForegroundPolling({
+      poll: () => void refresh(false),
+      intervalMs: 8000,
+      window,
+      document,
+      immediate: false
+    });
+    return () => { controller.abort(); stopPolling(); };
   }, [language, revision]);
 
   async function remove(id: string) {

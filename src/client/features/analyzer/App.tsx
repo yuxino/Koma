@@ -25,7 +25,9 @@ import { AccountMenu } from "./AccountMenu.js";
 import { UserProviders } from "./UserProviders.js";
 import { byokRequestPayload, byokVisionConfigured, loadByokConfig } from "./byok-config.js";
 import { GithubStarLink } from "./GithubStarLink.js";
-import { pageMetadata, publicLanguage, publicPath } from "../../shared/public-site.js";
+import { pageMetadata, publicLanguage, publicPageTitle, publicPath } from "../../shared/public-site.js";
+import { deriveTabActivity, startForegroundPolling } from "../../shared/tab-status.js";
+import { useTabExecutionStatus } from "../../shared/use-tab-status.js";
 import { Icon } from "../../shared/Icon.js";
 import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSession } from "./workspace-access.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
@@ -563,6 +565,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const accountStorage = useMemo(() => ({ getItem: (key: string) => window.localStorage.getItem(`${key}:github:${accountId}`), setItem: (key: string, value: string) => window.localStorage.setItem(`${key}:github:${accountId}`, value) }), [accountId]);
   const [defaultConfig, setDefaultConfig] = useState<AnalysisDraft | undefined>(initialAnalysisConfig.defaultConfig);
   const [generatingSchema, setGeneratingSchema] = useState(false);
+  const [schemaOutcome, setSchemaOutcome] = useState<"idle" | "done" | "failed">("idle");
   const [schemaActionError, setSchemaActionError] = useState("");
   const [configNotice, setConfigNotice] = useState("");
   const [hasLegacyDraft, setHasLegacyDraft] = useState(() => {
@@ -588,6 +591,19 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   routeErrorCopyRef.current = { jobMissing: t.jobMissing, startFailed: t.startFailed };
   const hasResult = job?.status === "done" && job.result;
   const progress = job?.progress?.percent ?? 0;
+  const tabActivity = deriveTabActivity({
+    jobStatus: job?.status ?? null,
+    jobPercent: job?.progress?.percent ?? null,
+    jobStage: job?.progress?.stage ?? null,
+    generatingSchema,
+    schemaOutcome,
+    busy,
+    uploadPercent
+  });
+  const tabBaseTitle = hasResult
+    ? (job.result?.title || (language === "zh" ? "Koma — AI 视频理解" : "Koma — AI Video Understanding"))
+    : publicPageTitle(language);
+  useTabExecutionStatus({ language, baseTitle: tabBaseTitle, activity: tabActivity }, `${language}:${authenticated}:${job?.id ?? ""}:${showHistory}:${hasResult ? "result" : "app"}`);
   const maxMinutes = Math.max(1, Math.round((serviceInfo?.limits?.maxDurationSeconds || 15 * 60) / 60));
   const maxMegabytes = Math.max(1, Math.round((serviceInfo?.limits?.maxUploadBytes || 500 * 1024 * 1024) / 1024 / 1024));
   const fileHint = language === "zh" ? `MP4、MOV、WebM · 最长 ${maxMinutes} 分钟 / ${maxMegabytes} MB` : `MP4, MOV, WebM · up to ${maxMinutes} min / ${maxMegabytes} MB`;
@@ -681,6 +697,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       schemaGenerationAbortRef.current?.abort();
       schemaGenerationAbortRef.current = null;
       setGeneratingSchema(false);
+      setSchemaOutcome("idle");
       setShowAdvancedSettings(false);
       setShowSettings(false);
       setShowHistory(false);
@@ -743,10 +760,12 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const isCurrent = currentWorkspaceRequest();
     const controller = new AbortController();
     let polling = false;
+    let queued = false;
     jobPollAbortRef.current?.abort();
     jobPollAbortRef.current = controller;
     const poll = async () => {
-      if (polling || controller.signal.aborted || !isCurrent()) return;
+      if (controller.signal.aborted || !isCurrent()) return;
+      if (polling) { queued = true; return; }
       polling = true;
       try {
         const response = await fetch(`/api/jobs/${expectedJobId}`, { cache: "no-store", signal: controller.signal });
@@ -774,11 +793,20 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         }
       } finally {
         polling = false;
+        if (queued && !controller.signal.aborted && isCurrent()) {
+          queued = false;
+          void poll();
+        }
       }
     };
-    const timer = window.setInterval(() => void poll(), 1200);
+    const stopPolling = startForegroundPolling({
+      poll: () => void poll(),
+      intervalMs: 1200,
+      window,
+      document
+    });
     return () => {
-      window.clearInterval(timer);
+      stopPolling();
       controller.abort();
       if (jobPollAbortRef.current === controller) jobPollAbortRef.current = null;
     };
@@ -807,7 +835,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const navigationRevision = jobNavigationRevisionRef.current + 1;
     jobNavigationRevisionRef.current = navigationRevision;
     const isCurrent = currentWorkspaceRequest();
-    setBusy(true); setError(""); setJob(null); setUploadPercent(null);
+    setBusy(true); setError(""); setJob(null); setUploadPercent(null); setSchemaOutcome("idle");
     try {
       if (composedInstruction.length > MAX_ANALYSIS_INSTRUCTION_CHARS) throw new Error(t.requestTooLong);
       const parsedOutputSchema = parseOutputSchema(outputSchema, t.invalidSchema);
@@ -940,6 +968,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     schemaGenerationAbortRef.current?.abort();
     schemaGenerationAbortRef.current = null;
     setGeneratingSchema(false);
+    setSchemaOutcome("idle");
     setShowAdvancedSettings(false);
     setJob(null);
     setShowHistory(false);
@@ -1000,6 +1029,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     schemaGenerationAbortRef.current = controller;
     const isCurrent = currentWorkspaceRequest();
     setGeneratingSchema(true);
+    setSchemaOutcome("idle");
     try {
       const selectedSuggestions = new Set(suggestionIds);
       const additions = analysisSuggestions(language)
@@ -1029,10 +1059,12 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       setEditorInitialFieldDescriptions(generatedDescriptions);
       setSchemaDialogInitialView("review");
       setShowAdvancedSettings(true);
+      setSchemaOutcome("done");
     } catch (cause) {
       if (controller.signal.aborted || !isCurrent() || schemaGenerationRequestRef.current !== requestId) return;
       const message = cause instanceof Error ? cause.message : t.schemaGenerateFailed;
       setSchemaActionError(message === t.schemaUnavailable || message === t.schemaGenerateFailed ? message : translateServerError(message, language) || t.schemaGenerateFailed);
+      setSchemaOutcome("failed");
     } finally {
       if (isCurrent() && schemaGenerationRequestRef.current === requestId) {
         schemaGenerationAbortRef.current = null;
@@ -1043,6 +1075,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
 
   function cancelOutputSchemaGeneration() {
     schemaGenerationAbortRef.current?.abort();
+    setSchemaOutcome("idle");
   }
 
   function saveCurrentAsDefault() {
@@ -1211,12 +1244,6 @@ function FitTitle({ children }: { children: ReactNode }) {
 function ResultView({ job, onRestart, onDelete, language }: { job: Job; onRestart: () => void; onDelete: (id: string) => Promise<boolean>; language: Language }) {
   const t = copy[language]; const result = job.result as AnalysisResult;
   const [selectedFrame, setSelectedFrame] = useState(0); const [currentMs, setCurrentMs] = useState(0); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
-  // 结果页让浏览器标签页显示视频标题
-  useEffect(() => {
-    const previous = document.title;
-    document.title = result.title || (language === "zh" ? "Koma — AI 视频理解" : "Koma — AI Video Understanding");
-    return () => { document.title = previous; };
-  }, [result.title, language]);
   const selected = result.frames[selectedFrame] || result.frames[0];
   const [previewFrame, setPreviewFrame] = useState<Frame | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
