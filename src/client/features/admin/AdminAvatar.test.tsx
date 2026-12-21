@@ -17,4 +17,13 @@ describe("admin identity and playback UI", () => {
     expect(html).toContain("Video file is missing");
     expect(html).not.toContain("<video");
   });
+
+  it("renders a direct inline player with controls and metadata preload", () => {
+    const html = renderToStaticMarkup(<AdminVideoPlayer jobId="job-1" mediaAvailable mimeType="video/mp4" videoUrl="/api/admin/jobs/job-1/video" labels={labels} />);
+    expect(html).toContain("<video");
+    expect(html).toContain("controls");
+    expect(html).toContain("preload=\"metadata\"");
+    expect(html).toContain("/api/admin/jobs/job-1/video");
+    expect(html).toContain("playsInline");
+  });
 });

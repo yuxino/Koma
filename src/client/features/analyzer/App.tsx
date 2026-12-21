@@ -32,7 +32,10 @@ import { Icon } from "../../shared/Icon.js";
 import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSession } from "./workspace-access.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { useGithubSession } from "./github-session.js";
-import { downloadText, resultToMarkdown, transcriptMatches, transcriptToSrt } from "./workspace-utils.js";
+import { downloadText, resultToMarkdown, transcriptMatches } from "./workspace-utils.js";
+import { SubtitleToolbar } from "./SubtitleToolbar.js";
+import { defaultSubtitleLanguageForBrowser, storeSubtitleLanguage, type SubtitleLanguage } from "../../shared/subtitle-language.js";
+import { cuesToSrt, cuesToVtt, originalCues, type SubtitleCue } from "../../../server/shared/subtitles.js";
 import "../../styles/atelier-public.css";
 import "../../styles/atelier-workspace.css";
 import "../../styles/companion-shell.css";
@@ -410,7 +413,7 @@ const copy = {
 } as const;
 
 interface JobProgress { stage: Stage; percent: number; detail: string; }
-interface TranscriptLine { startMs: number; endMs: number; text: string; speaker?: string; }
+interface TranscriptLine { startMs: number; endMs: number; text: string; speaker?: string; originalText?: string; }
 interface Frame { filename: string; atMs: number; caption?: string; url: string; }
 interface Chapter { startMs: number; endMs: number; title: string; summary: string; }
 interface Tag { label: string; category: string; atMs: number; }
@@ -1208,7 +1211,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         </form>
       </section>}
       {job && !hasResult && <ProgressView job={job} progress={progress} error={error} onClear={leaveJob} onRetry={retryAnalysis} retrying={busy} language={language} />}
-      {hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} />}
+      {hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} />}
     </main>
     {showAdvancedSettings && <AdvancedSettingsDialog language={language} outputSchema={editorInitialSchema} fieldDescriptions={editorInitialFieldDescriptions} initialView={schemaDialogInitialView} returnFocusRef={schemaDialogReturnFocusRef} onCancel={() => setShowAdvancedSettings(false)} onApply={(next) => {
       setOutputSchema(next.outputSchema);
@@ -1241,19 +1244,56 @@ function FitTitle({ children }: { children: ReactNode }) {
   return <h1 ref={ref}>{children}</h1>;
 }
 
-function ResultView({ job, onRestart, onDelete, language }: { job: Job; onRestart: () => void; onDelete: (id: string) => Promise<boolean>; language: Language }) {
+function ResultView({ job, onRestart, onDelete, language, byok }: { job: Job; onRestart: () => void; onDelete: (id: string) => Promise<boolean>; language: Language; byok?: unknown }) {
   const t = copy[language]; const result = job.result as AnalysisResult;
   const [selectedFrame, setSelectedFrame] = useState(0); const [currentMs, setCurrentMs] = useState(0); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
+  const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
+  const [bilingual, setBilingual] = useState(false);
+  const [displayCues, setDisplayCues] = useState<SubtitleCue[]>(() => originalCues(result.transcript || []));
+  const [translating, setTranslating] = useState(false);
+  const [subtitleError, setSubtitleError] = useState("");
+  const [trackUrl, setTrackUrl] = useState("");
   const selected = result.frames[selectedFrame] || result.frames[0];
   const [previewFrame, setPreviewFrame] = useState<Frame | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
   const [matchCursor, setMatchCursor] = useState(0);
   const [resultNotice, setResultNotice] = useState("");
   const transcriptRefs = useRef(new Map<number, HTMLButtonElement>());
-  const matchingLines = useMemo(() => transcriptMatches(result.transcript, transcriptQuery), [result.transcript, transcriptQuery]);
+  const matchingLines = useMemo(() => transcriptMatches(displayCues, transcriptQuery), [displayCues, transcriptQuery]);
   useEffect(() => { setMatchCursor(0); }, [transcriptQuery]);
-  useEffect(() => { setShowSubtitles(!result.hasSubtitles); }, [result.hasSubtitles]);
-  const activeSubtitle = showSubtitles ? (result.transcript || []).find((line) => currentMs >= line.startMs && currentMs < line.endMs) : null;
+  useEffect(() => { setShowSubtitles(!result.hasSubtitles && displayCues.length > 0); }, [result.hasSubtitles, displayCues.length]);
+  useEffect(() => {
+    const original = originalCues(result.transcript || []);
+    setDisplayCues(original);
+    setSubtitleError("");
+    if (!original.length || subtitleLanguage === "original") { setTranslating(false); return undefined; }
+    const controller = new AbortController();
+    setTranslating(true);
+    void fetch(`/api/jobs/${encodeURIComponent(job.id)}/subtitles`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "content-type": "application/json", "X-Koma-Client": "1" },
+      body: JSON.stringify({ targetLanguage: subtitleLanguage, byok }),
+      signal: controller.signal
+    }).then(async (response) => {
+      const body = await response.json().catch(() => ({})) as { error?: string; cues?: SubtitleCue[] };
+      if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+      if (!controller.signal.aborted) setDisplayCues(body.cues?.length ? body.cues : original);
+    }).catch((cause) => {
+      if (controller.signal.aborted) return;
+      setDisplayCues(original);
+      setSubtitleError(translateServerError(cause instanceof Error ? cause.message : String(cause), language));
+    }).finally(() => { if (!controller.signal.aborted) setTranslating(false); });
+    return () => controller.abort();
+  }, [job.id, subtitleLanguage, result.transcript, language, JSON.stringify(byok ?? null)]);
+  useEffect(() => {
+    if (!displayCues.length) { setTrackUrl(""); return undefined; }
+    const url = URL.createObjectURL(new Blob([cuesToVtt(displayCues, { bilingual, language: subtitleLanguage })], { type: "text/vtt" }));
+    setTrackUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [displayCues, bilingual, subtitleLanguage]);
+  const activeSubtitle = showSubtitles ? displayCues.find((line) => currentMs >= line.startMs && currentMs < line.endMs) : null;
   async function copyReplayLink() {
     try { await navigator.clipboard.writeText(window.location.href); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1600); }
     catch { setResultNotice(language === "zh" ? "复制没有成功，可以复制浏览器地址栏中的链接。" : "Could not copy. You can copy the link from your browser’s address bar."); }
@@ -1263,12 +1303,21 @@ function ResultView({ job, onRestart, onDelete, language }: { job: Job; onRestar
     const next = (matchCursor + direction + matchingLines.length) % matchingLines.length;
     setMatchCursor(next);
     const index = matchingLines[next];
-    syncToTime(result.transcript[index].startMs);
+    syncToTime(displayCues[index].startMs);
     transcriptRefs.current.get(index)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  function exportNotes(format: "markdown" | "srt") {
+  function exportNotes(format: "markdown" | "srt" | "vtt") {
     const filename = `koma-${job.id}`;
-    downloadText(format === "srt" ? transcriptToSrt(result.transcript) : resultToMarkdown(result, language), `${filename}.${format === "srt" ? "srt" : "md"}`, format === "srt" ? "application/x-subrip" : "text/markdown");
+    if (format === "markdown") {
+      downloadText(resultToMarkdown({ ...result, transcript: displayCues }, language), `${filename}.md`, "text/markdown");
+      return;
+    }
+    downloadText(format === "srt" ? cuesToSrt(displayCues, { bilingual }) : cuesToVtt(displayCues, { bilingual, language: subtitleLanguage }), `${filename}.${format}`, format === "srt" ? "application/x-subrip" : "text/vtt");
+  }
+  function changeSubtitleLanguage(next: SubtitleLanguage) {
+    setSubtitleLanguage(next);
+    storeSubtitleLanguage(window.localStorage, next);
+    if (next === "original") setBilingual(false);
   }
   async function deleteResult() {
     setDeleting(true);
@@ -1281,21 +1330,23 @@ function ResultView({ job, onRestart, onDelete, language }: { job: Job; onRestar
 
   return <section className="result-layout"><div className="result-main">
     <div className="result-heading"><div className="result-title"><span className="page-label">{t.completed} · {formatDate(job.createdAt, language)}</span><FitTitle>{result.title || t.resultFallback}</FitTitle></div><div className="result-actions"><button className="restart-button" type="button" onClick={onRestart}><Glyph name="arrow" size={15} />{t.restart}</button><button className="clear-button" type="button" onClick={() => void copyReplayLink()}><Glyph name="link" size={16} />{linkCopied ? t.linkCopied : job.visibility === "legacy-link" ? (language === "zh" ? "复制旧版回看链接" : "Copy legacy replay link") : t.clear}</button>{job.owned && <button className="result-delete-button" type="button" disabled={deleting} onClick={() => void deleteResult()}><Glyph name="trash" size={16} />{deleting ? t.deleting : t.deleteOwn}</button>}</div></div>
-    <div className="result-utility-bar"><span><i aria-hidden="true" />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版链接 · 持有链接的人可查看" : "Legacy link · anyone with this link can view") : (language === "zh" ? "私人视频 · 仅登录本人账号后可见" : "Private video · only your signed-in account")}</span><div><button type="button" onClick={() => exportNotes("markdown")}>{language === "zh" ? "导出分析" : "Export analysis"}<small>.md <Icon name="download" size={13} /></small></button><button type="button" disabled={!result.transcript.length} onClick={() => exportNotes("srt")}>{language === "zh" ? "导出字幕" : "Export subtitles"}<small>.srt <Icon name="download" size={13} /></small></button></div></div>
+    <div className="result-utility-bar"><span><i aria-hidden="true" />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版链接 · 持有链接的人可查看" : "Legacy link · anyone with this link can view") : (language === "zh" ? "私人视频 · 仅登录本人账号后可见" : "Private video · only your signed-in account")}</span><div><button type="button" onClick={() => exportNotes("markdown")}>{language === "zh" ? "导出分析" : "Export analysis"}<small>.md <Icon name="download" size={13} /></small></button><button type="button" disabled={!displayCues.length} onClick={() => exportNotes("srt")}>{language === "zh" ? "导出字幕" : "Export subtitles"}<small>.srt <Icon name="download" size={13} /></small></button><button type="button" disabled={!displayCues.length} onClick={() => exportNotes("vtt")}>{language === "zh" ? "导出字幕" : "Export subtitles"}<small>.vtt <Icon name="download" size={13} /></small></button></div></div>
     {resultNotice && <p className="result-notice" role="status">{resultNotice}</p>}
-    <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onTimeUpdate={followPlayback} onSeeked={followPlayback}>{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p></div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
+    {subtitleError && <p className="result-notice" role="alert">{subtitleError}</p>}
+    <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onTimeUpdate={followPlayback} onSeeked={followPlayback}>{trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
     <div className="summary-block"><span><Glyph name="spark" size={15} />{t.aiSummary}</span><p>{result.summary}</p></div>
     {Object.prototype.hasOwnProperty.call(result, "extractedData") && <StructuredData data={result.extractedData} jobId={job.id} language={language} />}
     {result.artifacts?.length ? <ArtifactPanel artifacts={result.artifacts} language={language} /> : null}
-    <div className="stat-row"><div><span>{t.duration}</span><strong>{formatTime(result.durationMs)}</strong></div><div><span>{t.frames}</span><strong>{result.frames.length}</strong></div><div><span>{t.subtitleLines}</span><strong>{result.transcript.length}</strong></div><div><span>{t.autoDelete}</span><strong className="persistent-status">{t.replayReady}</strong></div></div>
+    <div className="stat-row"><div><span>{t.duration}</span><strong>{formatTime(result.durationMs)}</strong></div><div><span>{t.frames}</span><strong>{result.frames.length}</strong></div><div><span>{t.subtitleLines}</span><strong>{displayCues.length}</strong></div><div><span>{t.autoDelete}</span><strong className="persistent-status">{t.replayReady}</strong></div></div>
     <section className="tag-panel"><div className="section-heading"><span>{t.contentTags}</span><small>{t.jumpTag}</small></div><div className="tag-list">{(result.tags || []).map((tag) => <button type="button" className="tag-chip" key={`${tag.category}-${tag.label}`} onClick={() => syncToTime(tag.atMs)}><span>{translateTagCategory(tag.category, language)}</span>{tag.label}<i>{formatTime(tag.atMs)}</i></button>)}</div></section>
 
     <section className="keyframe-panel" aria-label={t.frameTimeline}><div className="section-heading"><span>{t.keyFrameGallery}</span><small>{t.keyFrameGallerySub}</small></div><div className="frame-gallery">{result.frames.map((frame, index) => <button key={frame.url} type="button" aria-label={`${t.jumpTo} ${formatTime(frame.atMs)}: ${frame.caption || t.keyFrame}`} className={index === selectedFrame ? "active" : ""} onClick={() => { syncToTime(frame.atMs, false); setPreviewFrame(frame); }}><span className="frame-gallery-image"><img src={frame.url} alt={frame.caption || t.keyFrame} /><i>{formatTime(frame.atMs)}</i><em><Glyph name="zoom" size={14} />{t.clickToEnlarge}</em></span><strong>{frame.caption || `${t.keyFrame} ${index + 1}`}</strong></button>)}</div></section>
     <section className="chapters"><div className="section-heading"><span>{t.chapters}</span><small>{result.chapters.length ? `${result.chapters.length} ${t.chaptersCount} · ${t.chaptersSub}` : ""}</small></div>{result.chapters.length ? <div className="chapter-list">{(result.chapters || []).map((chapter, index) => <button type="button" className="chapter" key={`${chapter.startMs}-${index}`} onClick={() => syncToTime(chapter.startMs)}><span className="chapter-rail"><strong>{index + 1}</strong><i>{formatTime(chapter.startMs)} – {formatTime(chapter.endMs)}</i></span><span className="chapter-body"><strong>{chapter.title}</strong><p>{chapter.summary}</p></span><Glyph name="arrow" size={18} /></button>)}</div> : <div className="chapter-empty">{t.noChapters}</div>}</section>
   </div>
   <aside className="transcript-panel"><div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
+    <SubtitleToolbar language={language} subtitleLanguage={subtitleLanguage} bilingual={bilingual} translating={translating} canExport={displayCues.length > 0} onLanguageChange={changeSubtitleLanguage} onBilingualChange={setBilingual} onExportSrt={() => exportNotes("srt")} onExportVtt={() => exportNotes("vtt")} />
     <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${matchCursor + 1} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
-    <div className="transcript-list">{result.transcript.length ? result.transcript.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLines.includes(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p><em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div><div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div></aside>
+    <div className="transcript-list">{displayCues.length ? displayCues.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLines.includes(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p>{bilingual && line.originalText && line.originalText !== line.text ? <p className="transcript-original">{line.originalText}</p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div><div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div></aside>
 
   {previewFrame && <FramePreview frame={previewFrame} onClose={() => setPreviewFrame(null)} onPlay={() => { syncToTime(previewFrame.atMs); setPreviewFrame(null); }} onPrevious={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index - 1 + result.frames.length) % result.frames.length]); }} onNext={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index + 1) % result.frames.length]); }} language={language} />}
   </section>;

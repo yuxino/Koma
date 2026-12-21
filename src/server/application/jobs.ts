@@ -43,6 +43,13 @@ export interface AnalysisResult {
   chapters: Chapter[];
   transcript: TranscriptLine[];
   hasSubtitles?: boolean;
+  subtitleTracks?: Record<string, {
+    sourceLanguage: string | null;
+    targetLanguage: string;
+    translated: boolean;
+    empty: boolean;
+    cues: Array<TranscriptLine & { originalText?: string }>;
+  }>;
   frames: Frame[];
   extractedData?: unknown;
   artifacts?: StoredArtifact[];
