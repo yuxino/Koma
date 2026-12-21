@@ -36,17 +36,17 @@ export const asrProviderPresets: Record<Exclude<AsrProvider, "mock">, ProviderPr
 export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, ProviderPreset> = {
   dashscope: {
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen3-vl-flash",
+    model: "qwen3.8-flash",
     keyEnv: "DASHSCOPE_API_KEY"
   },
   openai: {
     baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4.1-mini",
+    model: "gpt-6-luna",
     keyEnv: "OPENAI_API_KEY"
   },
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-2.5-flash",
+    model: "gemini-3.5-flash-lite",
     keyEnv: "GEMINI_API_KEY"
   },
   openrouter: {
@@ -56,7 +56,7 @@ export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, Prov
   },
   groq: {
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    model: "qwen/qwen3.8-27b",
     keyEnv: "GROQ_API_KEY"
   },
   "openai-compatible": {
@@ -133,6 +133,27 @@ function providerKey(provider: AsrProvider | VisionProvider, keyEnv?: string): s
   return process.env[keyEnv] || "";
 }
 
+// 这些视觉模型 ID 已停止服务或被官方自动改道，继续发送会直接失败或落到未声明的替代模型。
+const retiredVisionModels: Record<string, string> = {
+  "qwen3-vl-flash": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2025-10-15": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2026-01-22": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-us": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2025-10-15-us": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2026-01-22-us": visionProviderPresets.dashscope.model,
+  "gemini-2.5-flash": visionProviderPresets.gemini.model,
+  "meta-llama/llama-4-scout-17b-16e-instruct": visionProviderPresets.groq.model,
+  "llama-4-scout-17b-16e-instruct": visionProviderPresets.groq.model
+};
+
+export function resolveRetiredVisionModel(model: string): string {
+  const trimmed = model.trim();
+  const replacement = retiredVisionModels[trimmed];
+  if (!replacement || replacement === trimmed) return trimmed;
+  console.warn(`[koma] 视觉模型 ${trimmed} 已下线，改用 ${replacement}。`);
+  return replacement;
+}
+
 export const config = {
   port: integerEnv("PORT", 3000),
   trustProxy: booleanEnv("TRUST_PROXY"),
@@ -165,7 +186,7 @@ export const config = {
   aiTimeoutMs: integerEnv("AI_TIMEOUT_MS", integerEnv("DASHSCOPE_TIMEOUT_MS", 120000)),
   visionApiKey,
   visionBaseUrl: process.env.VISION_BASE_URL || (requestedVisionProvider === "dashscope" || legacyDashscopeVision ? dashscopeBaseUrl : visionPreset?.baseUrl || ""),
-  visionModel: process.env.VISION_MODEL || (legacyDashscopeVision ? visionProviderPresets.dashscope.model : visionPreset?.model || ""),
+  visionModel: resolveRetiredVisionModel(process.env.VISION_MODEL || (legacyDashscopeVision ? visionProviderPresets.dashscope.model : visionPreset?.model || "")),
   dashscopeApiKey,
   dashscopeWorkspaceId,
   dashscopeBaseUrl,

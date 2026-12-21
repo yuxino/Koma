@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { config } from "../config/config.js";
-import { ChatCompletionUpstreamError, requestChatCompletion } from "./chat-completion.js";
+import { buildChatCompletionBody, ChatCompletionUpstreamError, requestChatCompletion } from "./chat-completion.js";
 import type { RuntimeProvider } from "./provider-runtime.js";
 import type { VisionProvider } from "../config/config.js";
 
@@ -51,7 +51,7 @@ describe("requestChatCompletion", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await requestChatCompletion({
-      provider: { ...openRouterProvider, provider: "openai", baseUrl: "https://api.openai.com/v1" },
+      provider: { ...openRouterProvider, provider: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6-luna" },
       userContent: "hello",
       temperature: 0.2,
       maxTokens: 100
@@ -60,6 +60,13 @@ describe("requestChatCompletion", () => {
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(init.headers).not.toHaveProperty("HTTP-Referer");
     expect(init.headers).not.toHaveProperty("X-Title");
+    expect(JSON.parse(String(init.body))).toEqual({
+      model: "gpt-6-luna",
+      max_completion_tokens: 100,
+      reasoning_effort: "none",
+      temperature: 0.2,
+      messages: [{ role: "user", content: "hello" }]
+    });
   });
 
   it("returns both string and array message content without changing it", async () => {
@@ -115,6 +122,136 @@ describe("requestChatCompletion", () => {
     expect((error as Error).message).toContain("401");
     expect((error as Error).message).not.toContain("openrouter-secret-key");
     expect((error as Error).message).not.toContain("another-secret");
+  });
+});
+
+describe("buildChatCompletionBody", () => {
+  it("keeps max_tokens and temperature for OpenAI-compatible third-party providers", () => {
+    expect(buildChatCompletionBody({
+      provider: openRouterProvider,
+      userContent: "hello",
+      temperature: 0.35,
+      maxTokens: 777
+    })).toEqual({
+      model: "openrouter/free",
+      temperature: 0.35,
+      max_tokens: 777,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("uses max_completion_tokens and disables GPT-6 Luna reasoning so temperature stays valid", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "openai",
+        apiKey: "secret",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-6-luna"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "gpt-6-luna",
+      max_completion_tokens: 2000,
+      reasoning_effort: "none",
+      temperature: 0.2,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("keeps temperature for GPT-4.1 mini while switching OpenAI to max_completion_tokens", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "openai",
+        apiKey: "secret",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-4.1-mini"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "gpt-4.1-mini",
+      max_completion_tokens: 2000,
+      temperature: 0.2,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("omits temperature for GPT-6 models that cannot turn reasoning off", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "openai-compatible",
+        apiKey: "secret",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-6-astra"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "gpt-6-astra",
+      max_completion_tokens: 2000,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("omits deprecated Gemini sampling parameters and keeps max_tokens", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "gemini",
+        apiKey: "secret",
+        baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+        model: "gemini-3.5-flash-lite"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "gemini-3.5-flash-lite",
+      max_tokens: 2000,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("disables DashScope thinking for hybrid Qwen vision models", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "dashscope",
+        apiKey: "secret",
+        baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        model: "qwen3.8-flash"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "qwen3.8-flash",
+      temperature: 0.2,
+      max_tokens: 2000,
+      enable_thinking: false,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("keeps Groq chat parameters compatible with max_tokens and temperature", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "groq",
+        apiKey: "secret",
+        baseUrl: "https://api.groq.com/openai/v1",
+        model: "qwen/qwen3.8-27b"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "qwen/qwen3.8-27b",
+      temperature: 0.2,
+      max_tokens: 2000,
+      messages: [{ role: "user", content: "hello" }]
+    });
   });
 });
 

@@ -60,4 +60,19 @@ describe("runtime provider settings", () => {
     expect(reloaded.getRuntimeProviders().vision).toMatchObject({ provider: "openrouter", apiKey: "openrouter-secret-5678" });
     await (await import("../persistence/database.js")).closeDatabase();
   });
+
+  it("rewrites a stored retired Groq vision model to the current preset", async () => {
+    const { runtime } = await prepareRuntime();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const safe = await runtime.updateProviderSettings({
+      vision: {
+        provider: "groq",
+        apiKey: "groq-secret-1234",
+        baseUrl: "https://api.groq.com/openai/v1",
+        model: "meta-llama/llama-4-scout-17b-16e-instruct"
+      }
+    });
+    expect(safe.providers.vision).toMatchObject({ provider: "groq", model: "qwen/qwen3.8-27b" });
+    warn.mockRestore();
+  });
 });

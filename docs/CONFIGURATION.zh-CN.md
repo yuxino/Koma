@@ -42,14 +42,26 @@ Koma 使用一次性、绑定发起浏览器的 OAuth state 和 PKCE S256。自�
 | ASR | `groq` | `whisper-large-v3-turbo` | `GROQ_API_KEY` |
 | ASR | `openai` | `whisper-1` | `OPENAI_API_KEY` |
 | ASR | `openai-compatible` | 自定义 | `ASR_API_KEY` |
-| 视觉 | `dashscope` | `qwen3-vl-flash` | `DASHSCOPE_API_KEY` |
-| 视觉 | `openai` | `gpt-4.1-mini` | `OPENAI_API_KEY` |
-| 视觉 | `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` |
+| 视觉 | `dashscope` | `qwen3.8-flash` | `DASHSCOPE_API_KEY` |
+| 视觉 | `openai` | `gpt-6-luna` | `OPENAI_API_KEY` |
+| 视觉 | `gemini` | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` |
 | 视觉 | `openrouter` | `openrouter/free` | `OPENROUTER_API_KEY` |
-| 视觉 | `groq` | `meta-llama/llama-4-scout-17b-16e-instruct` | `GROQ_API_KEY` |
+| 视觉 | `groq` | `qwen/qwen3.8-27b` | `GROQ_API_KEY` |
 | 视觉 | `openai-compatible` | 自定义 | `VISION_API_KEY` |
 
 所有预设都能通过 `ASR_MODEL`、`VISION_MODEL`、`ASR_BASE_URL` 和 `VISION_BASE_URL` 覆盖。模型下线或厂商改名时不需要改代码。
+
+Koma 会按当前 Provider 和模型调整 Chat Completions 参数：
+
+- 官方 OpenAI 请求发送 `max_completion_tokens`。GPT-6 Luna 还会发送 `reasoning_effort: "none"`，这样可以继续使用 `temperature`，并把输出额度留给 JSON 结果。
+- 其他仍开启推理的 GPT-6 / GPT-5 / o 系列模型会省略 `temperature`。
+- Gemini 3 及之后的模型会省略已弃用的 `temperature`。
+- DashScope 混合思考 Qwen 模型会发送 `enable_thinking: false`，避免结构化提取被思维链占满输出上限。
+- Groq、OpenRouter 和通用 OpenAI 兼容服务继续使用 `max_tokens` 与 `temperature`。
+
+OpenAI 听写预设仍使用 `whisper-1`，因为 Koma 需要 `verbose_json` 分段时间戳。OpenAI 已宣布该模型于 2027 年 2 月 26 日下线；在出现兼容时间戳的替代模型前请继续使用它，或把 `ASR_PROVIDER` 换成 Groq / DashScope。
+
+已下线的视觉模型 ID，例如 `qwen3-vl-flash`、`gemini-2.5-flash` 和 `meta-llama/llama-4-scout-17b-16e-instruct`，会在启动和管理后台中改写为当前预设。
 
 ## 免费额度演示
 
@@ -148,7 +160,7 @@ VISION_MODEL=vision-model
 | `FRAME_WIDTH` | `1280` | 关键帧宽度 |
 | `FRAME_SCENE_THRESHOLD` | `0.4` | 场景变化阈值（0–1） |
 | `MAX_FRAMES` | `18` | 关键帧数量上限 |
-| `VISION_MAX_FRAMES` | `10` | 发给视觉模型的代表帧数；Groq 自动限制为最多 5 张 |
+| `VISION_MAX_FRAMES` | `10` | 发给视觉模型的代表帧数；Groq 自动限制为最多 3 张 |
 | `VISION_TRANSCRIPT_CHARS` | `30000` | 发给视觉模型的字幕字符上限 |
 | `VISION_MAX_TOKENS` | `2000` | 视觉模型输出上限 |
 | `ARTIFACT_MAX_TOKENS` | `6000` | 显式请求文件产物时的模型输出上限；普通总结仍使用上面的较小值 |

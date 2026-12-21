@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:
 import {
   asrProviderPresets,
   config,
+  resolveRetiredVisionModel,
   visionProviderPresets,
   type AsrProvider,
   type ProviderPreset,
@@ -144,7 +145,8 @@ function normalizeStage(stage: "asr" | "vision", input: ProviderStageInput, curr
   const submittedKey = optionalString(input.apiKey, "API Key", 2048);
   const apiKey = submittedKey || (!changedProvider ? current.apiKey : environmentKey(preset));
   const baseUrl = optionalString(input.baseUrl, "Base URL", 1000) || (!changedProvider ? current.baseUrl : preset?.baseUrl || "");
-  const model = optionalString(input.model, "模型", 300) || (!changedProvider ? current.model : preset?.model || "");
+  const requestedModel = optionalString(input.model, "模型", 300) || (!changedProvider ? current.model : preset?.model || "");
+  const model = stage === "vision" ? resolveRetiredVisionModel(requestedModel) : requestedModel;
   if (!apiKey) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要 API Key。`);
   if (!baseUrl) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要 Base URL。`);
   if (!model) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要模型名称。`);
