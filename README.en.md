@@ -2,7 +2,7 @@
   <img src="public/koma-family-logo.png" width="112" alt="Koma">
   <h1>Koma</h1>
   <p>Summarize videos, search subtitles, and jump back to the source.</p>
-  <p><a href="README.md">简体中文</a> · English · <a href="https://koma.yuxino.cn/">Try online</a> · <a href="https://github.com/yuxino-labs/koma/issues">Report an issue</a></p>
+  <p><a href="README.md">简体中文</a> · English · <a href="https://koma.yuxino.cn/">Try online</a> · <a href="https://github.com/yuxino/Koma/issues">Report an issue</a></p>
 </div>
 
 Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct MP4 URL to find the key moments and turn the results into notes or spreadsheets.
@@ -11,14 +11,14 @@ Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct M
 
 - Generate summaries, chapters, tags, subtitles, and key-frame descriptions. Click a result to jump to that moment in the video.
 - Search subtitles and export Markdown analysis or SRT subtitles. Define custom fields and generate JSON, CSV, Markdown, SRT, or TXT.
-- Sign in with GitHub to view, search, retry, and delete your jobs across browsers. Configure model providers and API keys in a separate admin console.
+- Sign in with GitHub to view, search, retry, and delete your jobs across browsers. Signed-in users can paste their own API key to analyze with a personal model. The key stays in the browser and is not stored on the server or written to logs. A separate admin console configures the site default providers and keys.
 
 ## Quick start
 
 Requires Node.js 22.13+. FFmpeg and ffprobe are bundled.
 
 ```bash
-git clone https://github.com/yuxino-labs/koma.git
+git clone https://github.com/yuxino/Koma.git
 cd koma
 npm install
 npm run dev
@@ -30,7 +30,7 @@ Defaults are 500 MB and 15 minutes. Remote input must be a directly downloadable
 
 ## Data and privacy
 
-Audio goes to the configured speech provider; key frames and transcript context go to the vision provider. New jobs are accessible only to their owner and administrators. Videos and results remain stored until explicitly deleted; issued OSS download links remain usable by their holder until expiry. Custom analysis drafts stay in the current browser, separated by account.
+Audio goes to the configured speech provider; key frames and transcript context go to the vision provider. New jobs are accessible only to their owner and administrators. Videos and results remain stored until explicitly deleted; issued OSS download links remain usable by their holder until expiry. Custom analysis drafts and a user's own API key stay in the current browser, separated by account. The user key is sent only with an analysis request and is not stored on the server or written to logs.
 
 See [job migration](docs/ADMIN.md#existing-jobs-and-migration) for access to and claiming of older replay links. GitHub sign-in does not grant admin access. Public deployments need an egress policy or trusted URL allowlist: URL import is not a complete SSRF boundary. See [Administration and storage](docs/ADMIN.md).
 

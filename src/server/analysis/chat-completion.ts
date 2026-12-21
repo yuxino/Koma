@@ -12,6 +12,17 @@ export interface ChatCompletionRequest {
   signal?: AbortSignal;
 }
 
+export interface ChatCompletionBody {
+  model: string;
+  messages: Array<{ role: "user"; content: ChatCompletionUserContent }>;
+  temperature?: number;
+  max_tokens?: number;
+  max_completion_tokens?: number;
+  reasoning_effort?: "none";
+  enable_thinking?: boolean;
+  thinking?: { type: "disabled" };
+}
+
 export class ChatCompletionUpstreamError extends Error {
   readonly upstreamStatus: number;
 
@@ -20,6 +31,33 @@ export class ChatCompletionUpstreamError extends Error {
     this.name = "ChatCompletionUpstreamError";
     this.upstreamStatus = upstreamStatus;
   }
+}
+
+/** Build a provider-safe Chat Completions payload without leaking secrets. */
+export function buildChatCompletionBody({
+  provider,
+  userContent,
+  temperature,
+  maxTokens
+}: Pick<ChatCompletionRequest, "provider" | "userContent" | "temperature" | "maxTokens">): ChatCompletionBody {
+  const model = provider.model.trim();
+  const body: ChatCompletionBody = {
+    model,
+    messages: [{ role: "user", content: userContent }]
+  };
+  const disableOpenAIReasoning = supportsOpenAIReasoningNone(model);
+
+  const outputLimit = provider.provider === "anthropic" || model.startsWith("claude-")
+    ? Math.max(maxTokens, 8000)
+    : maxTokens;
+  if (usesMaxCompletionTokens(provider, model)) body.max_completion_tokens = outputLimit;
+  else body.max_tokens = outputLimit;
+
+  if (disableOpenAIReasoning) body.reasoning_effort = "none";
+  if (!shouldOmitTemperature(provider, model, disableOpenAIReasoning)) body.temperature = temperature;
+  if (shouldDisableDashScopeThinking(provider, model)) body.enable_thinking = false;
+  if (shouldDisableDeepSeekThinking(provider, model)) body.thinking = { type: "disabled" };
+  return body;
 }
 
 /** Send one OpenAI-compatible chat completion without exposing provider secrets. */
@@ -34,6 +72,7 @@ export async function requestChatCompletion({
   const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   const response = await fetch(chatCompletionUrl(provider.baseUrl), {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${provider.apiKey}`,
       "content-type": "application/json",
@@ -41,12 +80,7 @@ export async function requestChatCompletion({
         ? { "HTTP-Referer": "https://github.com/yuxino/koma", "X-Title": "Koma" }
         : {})
     },
-    body: JSON.stringify({
-      model: provider.model,
-      temperature,
-      max_tokens: maxTokens,
-      messages: [{ role: "user", content: userContent }]
-    }),
+    body: JSON.stringify(buildChatCompletionBody({ provider, userContent, temperature, maxTokens })),
     signal: requestSignal
   });
   const body = await response.json().catch(() => ({})) as ChatCompletionResponse;
@@ -70,6 +104,65 @@ function chatCompletionUrl(baseUrl: string): string {
   return `${baseUrl.trim().replace(/\/+$/, "")}/chat/completions`;
 }
 
+function usesMaxCompletionTokens(provider: RuntimeProvider<string>, model: string): boolean {
+  return isOpenAINativeEndpoint(provider) || isOpenAIReasoningModel(model);
+}
+
+function isOpenAINativeEndpoint(provider: RuntimeProvider<string>): boolean {
+  if (provider.provider === "openai") return true;
+  try {
+    return new URL(provider.baseUrl).hostname === "api.openai.com";
+  } catch {
+    return false;
+  }
+}
+
+function isOpenAIReasoningModel(model: string): boolean {
+  return /^(?:o[1-9]|gpt-5|gpt-6)/i.test(model);
+}
+
+function supportsOpenAIReasoningNone(model: string): boolean {
+  return /^(?:gpt-6-luna|gpt-6-sol|gpt-6\.1-terra)(?:-|$)/i.test(model);
+}
+
+function shouldOmitTemperature(provider: RuntimeProvider<string>, model: string, reasoningDisabled: boolean): boolean {
+  if (isOpenAIReasoningModel(model) && !reasoningDisabled) return true;
+  if (provider.provider === "anthropic" || model.toLowerCase().startsWith("claude-")) return true;
+  if (provider.provider === "xai" || /^grok-4/i.test(model)) return true;
+  return isGeminiSamplingDeprecated(provider, model);
+}
+
+function shouldDisableDeepSeekThinking(provider: RuntimeProvider<string>, model: string): boolean {
+  if (provider.provider === "deepseek") return true;
+  try {
+    return new URL(provider.baseUrl).hostname === "api.deepseek.com" || /^deepseek-/i.test(model);
+  } catch {
+    return /^deepseek-/i.test(model);
+  }
+}
+
+function isGeminiSamplingDeprecated(provider: RuntimeProvider<string>, model: string): boolean {
+  const id = model.toLowerCase();
+  const geminiModel = provider.provider === "gemini" || id.startsWith("gemini-");
+  if (!geminiModel) return false;
+  return /^gemini-(?:[3-9]|\d{2,}|4-)/.test(id) || id === "gemini-helium" || id === "gemini-neon";
+}
+
+function shouldDisableDashScopeThinking(provider: RuntimeProvider<string>, model: string): boolean {
+  if (!isDashScopeEndpoint(provider)) return false;
+  return /^(?:qwen3\.[5-9]|qwen3-vl|qwen4)/i.test(model);
+}
+
+function isDashScopeEndpoint(provider: RuntimeProvider<string>): boolean {
+  if (provider.provider === "dashscope") return true;
+  try {
+    const host = new URL(provider.baseUrl).hostname;
+    return host === "dashscope.aliyuncs.com" || host.endsWith(".maas.aliyuncs.com");
+  } catch {
+    return false;
+  }
+}
+
 function sanitizedUpstreamMessage(status: number, body: ChatCompletionResponse, apiKey: string): string {
   const raw = typeof body.error?.message === "string"
     ? body.error.message
@@ -78,7 +171,8 @@ function sanitizedUpstreamMessage(status: number, body: ChatCompletionResponse, 
   if (apiKey) safe = safe.split(apiKey).join("[redacted]");
   safe = safe
     .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
-    .replace(/\b(?:sk|key)-[A-Za-z0-9._-]{8,}\b/gi, "[redacted]")
+    .replace(/\b(?:sk|key|gsk|xai)-?[A-Za-z0-9._-]{8,}\b/gi, "[redacted]")
+    .replace(/\bAIza[A-Za-z0-9._-]{8,}\b/g, "[redacted]")
     .replace(/<[^>]*>/g, "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")

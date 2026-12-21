@@ -110,11 +110,11 @@ describe("Fun-ASR subtitle adapter", () => {
       apiKey: "secret-key",
       baseUrl: "https://example.com/v1",
       model: "fun-asr-flash-2026-06-15",
-      fetchImpl: async () => new Response(JSON.stringify({ message: "免费额度已用完" }), {
+      fetchImpl: async () => new Response(JSON.stringify({ message: "免费额度已用完 secret-key" }), {
         status: 429,
         headers: { "content-type": "application/json" }
       })
-    })).rejects.toThrow("免费额度已用完");
+    })).rejects.toThrow("免费额度已用完 [redacted]");
   });
 });
 

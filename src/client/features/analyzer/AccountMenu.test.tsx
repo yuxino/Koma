@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AccountMenu } from "./AccountMenu.js";
 
-const props = { language: "zh" as const, session: null, loading: false, unavailable: false, disabled: false, signingOut: false, onLibrary: vi.fn(), onNew: vi.fn(), onHelp: vi.fn(), onSignOut: vi.fn(async () => {}), onRefresh: vi.fn() };
+const props = { language: "zh" as const, session: null, loading: false, unavailable: false, disabled: false, signingOut: false, onLibrary: vi.fn(), onNew: vi.fn(), onModels: vi.fn(), onHelp: vi.fn(), onSignOut: vi.fn(async () => {}), onRefresh: vi.fn() };
 
 describe("personal account entry", () => {
   it("uses the signed-in user's avatar and escapes their display name", () => {

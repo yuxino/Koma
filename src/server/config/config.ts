@@ -2,7 +2,7 @@ import os from "node:os";
 import "dotenv/config";
 
 export type AsrProvider = "mock" | "dashscope" | "groq" | "openai" | "openai-compatible";
-export type VisionProvider = "mock" | "dashscope" | "openai" | "gemini" | "openrouter" | "groq" | "openai-compatible";
+export type VisionProvider = "mock" | "dashscope" | "openai" | "gemini" | "openrouter" | "groq" | "anthropic" | "deepseek" | "xai" | "openai-compatible";
 
 export interface ProviderPreset {
   baseUrl: string;
@@ -36,17 +36,17 @@ export const asrProviderPresets: Record<Exclude<AsrProvider, "mock">, ProviderPr
 export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, ProviderPreset> = {
   dashscope: {
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen3-vl-flash",
+    model: "qwen3.8-flash",
     keyEnv: "DASHSCOPE_API_KEY"
   },
   openai: {
     baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4.1-mini",
+    model: "gpt-6-luna",
     keyEnv: "OPENAI_API_KEY"
   },
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-2.5-flash",
+    model: "gemini-3.5-flash-lite",
     keyEnv: "GEMINI_API_KEY"
   },
   openrouter: {
@@ -56,8 +56,23 @@ export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, Prov
   },
   groq: {
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    model: "qwen/qwen3.8-27b",
     keyEnv: "GROQ_API_KEY"
+  },
+  anthropic: {
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-5-5",
+    keyEnv: "ANTHROPIC_API_KEY"
+  },
+  deepseek: {
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    keyEnv: "DEEPSEEK_API_KEY"
+  },
+  xai: {
+    baseUrl: "https://api.x.ai/v1",
+    model: "grok-4.7",
+    keyEnv: "XAI_API_KEY"
   },
   "openai-compatible": {
     baseUrl: "",
@@ -65,6 +80,25 @@ export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, Prov
     keyEnv: "VISION_API_KEY"
   }
 };
+
+export const visionProviderModels: Record<Exclude<VisionProvider, "mock" | "openai-compatible">, readonly string[]> = {
+  dashscope: ["qwen3.8-flash", "qwen3.8-plus"],
+  openai: ["gpt-6-luna", "gpt-6-sol"],
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
+  openrouter: ["openrouter/free"],
+  groq: ["qwen/qwen3.8-27b"],
+  anthropic: ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"],
+  deepseek: ["deepseek-flash"],
+  xai: ["grok-4.7"]
+};
+
+export const asrProviderModels: Record<Exclude<AsrProvider, "mock" | "openai-compatible">, readonly string[]> = {
+  dashscope: ["fun-asr-flash-2026-06-15"],
+  groq: ["whisper-large-v3-turbo"],
+  openai: ["whisper-1"]
+};
+
+export const asrCapableVisionProviders = ["openai", "groq", "dashscope"] as const;
 
 const dashscopeApiKey = process.env.DASHSCOPE_API_KEY || "";
 const dashscopeWorkspaceId = process.env.DASHSCOPE_WORKSPACE_ID || "";
@@ -81,7 +115,7 @@ const requestedAsrProvider = normalizeProvider<AsrProvider>(
 const legacyVisionProvider = process.env.ANALYSIS_PROVIDER === "openai-compatible" ? "openai-compatible" : process.env.ANALYSIS_PROVIDER;
 const requestedVisionProvider = normalizeProvider<VisionProvider>(
   process.env.VISION_PROVIDER || legacyVisionProvider,
-  ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "openai-compatible"],
+  ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "anthropic", "deepseek", "xai", "openai-compatible"],
   dashscopeApiKey ? "dashscope" : "mock"
 );
 const requestedDiarization = process.env.ASR_DIARIZATION;
@@ -133,6 +167,27 @@ function providerKey(provider: AsrProvider | VisionProvider, keyEnv?: string): s
   return process.env[keyEnv] || "";
 }
 
+// 这些视觉模型 ID 已停止服务或被官方自动改道，继续发送会直接失败或落到未声明的替代模型。
+const retiredVisionModels: Record<string, string> = {
+  "qwen3-vl-flash": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2025-10-15": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2026-01-22": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-us": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2025-10-15-us": visionProviderPresets.dashscope.model,
+  "qwen3-vl-flash-2026-01-22-us": visionProviderPresets.dashscope.model,
+  "gemini-2.5-flash": visionProviderPresets.gemini.model,
+  "meta-llama/llama-4-scout-17b-16e-instruct": visionProviderPresets.groq.model,
+  "llama-4-scout-17b-16e-instruct": visionProviderPresets.groq.model
+};
+
+export function resolveRetiredVisionModel(model: string): string {
+  const trimmed = model.trim();
+  const replacement = retiredVisionModels[trimmed];
+  if (!replacement || replacement === trimmed) return trimmed;
+  console.warn(`[koma] 视觉模型 ${trimmed} 已下线，改用 ${replacement}。`);
+  return replacement;
+}
+
 export const config = {
   port: integerEnv("PORT", 3000),
   trustProxy: booleanEnv("TRUST_PROXY"),
@@ -165,7 +220,7 @@ export const config = {
   aiTimeoutMs: integerEnv("AI_TIMEOUT_MS", integerEnv("DASHSCOPE_TIMEOUT_MS", 120000)),
   visionApiKey,
   visionBaseUrl: process.env.VISION_BASE_URL || (requestedVisionProvider === "dashscope" || legacyDashscopeVision ? dashscopeBaseUrl : visionPreset?.baseUrl || ""),
-  visionModel: process.env.VISION_MODEL || (legacyDashscopeVision ? visionProviderPresets.dashscope.model : visionPreset?.model || ""),
+  visionModel: resolveRetiredVisionModel(process.env.VISION_MODEL || (legacyDashscopeVision ? visionProviderPresets.dashscope.model : visionPreset?.model || "")),
   dashscopeApiKey,
   dashscopeWorkspaceId,
   dashscopeBaseUrl,

@@ -10,6 +10,7 @@ import { createSemaphore } from "../shared/semaphore.js";
 import { extractAudioSegments, extractFrames, inspectVideo } from "../media/video.js";
 import type { AnalysisSpec } from "../analysis/analysis-spec.js";
 import { getRuntimeProviders, type RuntimeProvider, type RuntimeProviders } from "../analysis/provider-runtime.js";
+import { scrubSecrets } from "../analysis/secret-scrub.js";
 import type { AsrProvider } from "../config/config.js";
 import { putStoredFile, putStoredText } from "../persistence/storage.js";
 import { StorageWriteError } from "../persistence/oss-upload.js";
@@ -33,7 +34,9 @@ export function enqueueAnalysis(job: Job): void {
     } catch (error) {
       // 管理员删除任务触发的 AbortError 不再回写失败记录。
       if (signal?.aborted) return;
-      updateJob(job, { status: "failed", error: error instanceof Error ? error.message : String(error), progress: { stage: "failed", percent: 100, detail: error instanceof Error ? error.message : String(error) } });
+      const raw = error instanceof Error ? error.message : String(error);
+      const safe = scrubSecrets(raw, [job.providers.asr.apiKey, job.providers.vision.apiKey]);
+      updateJob(job, { status: "failed", error: safe, progress: { stage: "failed", percent: 100, detail: safe } });
     } finally {
       // Provider Key 完成调用后立即从任务内存移除；历史库从未保存明文 Key。
       job.providers = {
@@ -43,7 +46,7 @@ export function enqueueAnalysis(job: Job): void {
       try {
         await releaseWorkingDirectory(job);
       } catch (error) {
-        console.warn(`[koma] 无法完成任务收尾：${error instanceof Error ? error.message : String(error)}`);
+        console.warn(`[koma] 无法完成任务收尾：${scrubSecrets(error instanceof Error ? error.message : String(error), [job.providers.asr.apiKey, job.providers.vision.apiKey])}`);
       } finally {
         analysisSlots.release();
       }

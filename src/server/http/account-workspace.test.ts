@@ -200,6 +200,27 @@ describe("account workspace HTTP boundaries", () => {
     expect(row.count).toBe(100);
   });
 
+  it("keeps BYOK keys out of the server catalog, database, and logs", async () => {
+    expect((await get("/api/my/providers")).status).toBe(401);
+    const catalog = await (await get("/api/my/providers", cookieA)).json() as { site: { vision: { provider: string } } };
+    expect(catalog.site.vision.provider).toBe("mock");
+    expect(JSON.stringify(catalog)).not.toContain("gsk_http_secret_key");
+    expect((await fetch(`${baseUrl}/api/my/providers`, { method: "PUT", headers: { cookie: cookieA, "content-type": "application/json", ...mutation }, body: JSON.stringify({ apiKey: "gsk_http_secret_key" }) })).status).toBe(404);
+    const rejected = await fetch(`${baseUrl}/api/analyze/url`, {
+      method: "POST",
+      headers: { cookie: cookieA, "content-type": "application/json", ...mutation },
+      body: JSON.stringify({
+        url: "https://example.com/video.mp4",
+        byok: { apiKey: "gsk_http_secret_key", provider: "openai-compatible", baseUrl: "https://127.0.0.1/v1", model: "local-model" }
+      })
+    });
+    expect(rejected.status).toBe(400);
+    expect(JSON.stringify(await rejected.json())).not.toContain("gsk_http_secret_key");
+    const bytes = await readFile(join(root, "koma.sqlite"));
+    expect(bytes.toString("utf8")).not.toContain("gsk_http_secret_key");
+    expect(output).not.toContain("gsk_http_secret_key");
+  });
+
   it("logout revokes the server session and expires its browser cookie", async () => {
     const rejected = await fetch(`${baseUrl}/api/auth/session`, { method: "DELETE", headers: { cookie: cookieB } });
     expect(rejected.status).toBe(403);

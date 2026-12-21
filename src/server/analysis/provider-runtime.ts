@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:
 import {
   asrProviderPresets,
   config,
+  resolveRetiredVisionModel,
   visionProviderPresets,
   type AsrProvider,
   type ProviderPreset,
@@ -48,8 +49,8 @@ interface EncryptedEnvelope {
   ciphertext: string;
 }
 
-const asrProviders = ["mock", "dashscope", "groq", "openai", "openai-compatible"] as const;
-const visionProviders = ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "openai-compatible"] as const;
+export const asrProviders = ["mock", "dashscope", "groq", "openai", "openai-compatible"] as const;
+export const visionProviders = ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "anthropic", "deepseek", "xai", "openai-compatible"] as const;
 const environmentProviders = Object.freeze<RuntimeProviders>({
   asr: Object.freeze({ provider: config.asrProvider, apiKey: config.asrApiKey, baseUrl: config.asrBaseUrl, model: config.asrModel }),
   vision: Object.freeze({ provider: config.visionProvider, apiKey: config.visionApiKey, baseUrl: config.visionBaseUrl, model: config.visionModel })
@@ -131,9 +132,9 @@ export function providerLabel(stage: RuntimeProvider<string>): string {
   return stage.provider === "mock" ? "mock" : `${stage.provider} · ${stage.model}`;
 }
 
-function normalizeStage(stage: "asr", input: ProviderStageInput, current: RuntimeProvider<AsrProvider>): RuntimeProvider<AsrProvider>;
-function normalizeStage(stage: "vision", input: ProviderStageInput, current: RuntimeProvider<VisionProvider>): RuntimeProvider<VisionProvider>;
-function normalizeStage(stage: "asr" | "vision", input: ProviderStageInput, current: RuntimeProvider<AsrProvider | VisionProvider>): RuntimeProvider<AsrProvider | VisionProvider> {
+export function normalizeStage(stage: "asr", input: ProviderStageInput, current: RuntimeProvider<AsrProvider>, options?: NormalizeStageOptions): RuntimeProvider<AsrProvider>;
+export function normalizeStage(stage: "vision", input: ProviderStageInput, current: RuntimeProvider<VisionProvider>, options?: NormalizeStageOptions): RuntimeProvider<VisionProvider>;
+export function normalizeStage(stage: "asr" | "vision", input: ProviderStageInput, current: RuntimeProvider<AsrProvider | VisionProvider>, options: NormalizeStageOptions = {}): RuntimeProvider<AsrProvider | VisionProvider> {
   const supported = stage === "asr" ? asrProviders : visionProviders;
   const provider = cleanString(input.provider ?? current.provider, "Provider", 64).toLowerCase() as AsrProvider | VisionProvider;
   if (!(supported as readonly string[]).includes(provider)) throw new Error(`不支持的 ${stage.toUpperCase()} Provider：${provider}`);
@@ -142,14 +143,21 @@ function normalizeStage(stage: "asr" | "vision", input: ProviderStageInput, curr
   const changedProvider = provider !== current.provider;
   const preset = providerPreset(stage, provider);
   const submittedKey = optionalString(input.apiKey, "API Key", 2048);
-  const apiKey = submittedKey || (!changedProvider ? current.apiKey : environmentKey(preset));
+  const fallbackKey = options.allowEnvironmentKey === false ? "" : environmentKey(preset);
+  const apiKey = submittedKey || (!changedProvider ? current.apiKey : fallbackKey);
   const baseUrl = optionalString(input.baseUrl, "Base URL", 1000) || (!changedProvider ? current.baseUrl : preset?.baseUrl || "");
-  const model = optionalString(input.model, "模型", 300) || (!changedProvider ? current.model : preset?.model || "");
+  const requestedModel = optionalString(input.model, "模型", 300) || (!changedProvider ? current.model : preset?.model || "");
+  const model = stage === "vision" ? resolveRetiredVisionModel(requestedModel) : requestedModel;
   if (!apiKey) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要 API Key。`);
   if (!baseUrl) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要 Base URL。`);
   if (!model) throw new Error(`${stage.toUpperCase()} Provider=${provider} 需要模型名称。`);
-  validateBaseUrl(baseUrl);
+  validateBaseUrl(baseUrl, options.publicBaseUrl === true);
   return { provider, apiKey, baseUrl: baseUrl.replace(/\/+$/, ""), model };
+}
+
+export interface NormalizeStageOptions {
+  allowEnvironmentKey?: boolean;
+  publicBaseUrl?: boolean;
 }
 
 function validateStoredProviders(value: RuntimeProviders): RuntimeProviders {
@@ -171,13 +179,26 @@ function environmentKey(preset: ProviderPreset | undefined): string {
   return preset ? String(process.env[preset.keyEnv] || "").trim() : "";
 }
 
-function safeStage(stage: RuntimeProvider<string>) {
+export function safeStage(stage: RuntimeProvider<string>) {
   return {
     provider: stage.provider,
     baseUrl: stage.baseUrl,
     model: stage.model,
     keyConfigured: Boolean(stage.apiKey),
     keyHint: stage.apiKey ? `••••${stage.apiKey.slice(-4)}` : null
+  };
+}
+
+export function providerCatalog() {
+  return {
+    options: {
+      asr: asrProviders,
+      vision: visionProviders
+    },
+    presets: {
+      asr: safePresets("asr", asrProviders),
+      vision: safePresets("vision", visionProviders)
+    }
   };
 }
 
@@ -188,14 +209,35 @@ function safePresets(stage: "asr" | "vision", providers: readonly (AsrProvider |
   }));
 }
 
-function validateBaseUrl(value: string): void {
+export function validateBaseUrl(value: string, publicOnly = false): void {
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
     throw new Error("Base URL 不是有效网址。");
   }
+  if (parsed.username || parsed.password) throw new Error("Base URL 不能包含用户名或密码。");
+  if (parsed.search || parsed.hash) throw new Error("Base URL 不能包含查询参数或片段。");
+  if (publicOnly) {
+    if (parsed.protocol !== "https:") throw new Error("自定义模型的 Base URL 只支持 https。");
+    if (isPrivateProviderHost(parsed.hostname)) throw new Error("不支持访问本机或内网地址。");
+    return;
+  }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Base URL 只支持 http 或 https。");
+}
+
+export function isPrivateProviderHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (host === "localhost" || /\.(?:localhost|local|internal)$/.test(host)) return true;
+  if (host.includes(":")) return !/^[23][\da-f]{3}:/.test(host);
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224
+      || (a === 100 && b >= 64 && b <= 127)
+      || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && (b === 0 || b === 168)) || (a === 198 && (b === 18 || b === 19));
+  }
+  return !host.includes(".");
 }
 
 function cleanString(value: unknown, label: string, maxLength: number): string {
@@ -219,7 +261,7 @@ function adminPassword(): string {
   return String(process.env.ADMIN_PASSWORD || "");
 }
 
-function encryptionSecret(): string {
+export function encryptionSecret(): string {
   return String(process.env.KOMA_CONFIG_SECRET || adminPassword());
 }
 
@@ -228,16 +270,26 @@ async function persistSettings(settings: StoredProviderSettings): Promise<void> 
 }
 
 export function encryptSettings(settings: StoredProviderSettings, secret: string): EncryptedEnvelope {
+  return encryptJson(settings, secret);
+}
+
+export function decryptSettings(envelope: EncryptedEnvelope, secret: string): StoredProviderSettings {
+  const settings = decryptJson(envelope, secret) as StoredProviderSettings;
+  if (settings?.version !== 1 || !settings.providers) throw new Error("Provider 配置内容无效。");
+  return settings;
+}
+
+export function encryptJson(value: unknown, secret: string): EncryptedEnvelope {
   if (!secret) throw new Error("缺少 Provider 配置加密密钥。");
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = scryptSync(secret, salt, 32);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(settings), "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return { version: 1, salt: salt.toString("base64"), iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), ciphertext: ciphertext.toString("base64") };
 }
 
-export function decryptSettings(envelope: EncryptedEnvelope, secret: string): StoredProviderSettings {
+export function decryptJson(envelope: EncryptedEnvelope, secret: string): unknown {
   if (!secret || envelope?.version !== 1) throw new Error("Provider 配置文件版本无效。");
   const salt = Buffer.from(envelope.salt, "base64");
   const iv = Buffer.from(envelope.iv, "base64");
@@ -245,7 +297,5 @@ export function decryptSettings(envelope: EncryptedEnvelope, secret: string): St
   const decipher = createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(Buffer.from(envelope.tag, "base64"));
   const plaintext = Buffer.concat([decipher.update(Buffer.from(envelope.ciphertext, "base64")), decipher.final()]).toString("utf8");
-  const settings = JSON.parse(plaintext) as StoredProviderSettings;
-  if (settings?.version !== 1 || !settings.providers) throw new Error("Provider 配置内容无效。");
-  return settings;
+  return JSON.parse(plaintext) as unknown;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAnalysisPrompt, fallbackChapters, localAnalysis, normalizeChapters, normalizeVisionModelResult, parseModelJson, selectRepresentativeFrames, truncateTranscript } from "./analysis.js";
+import { buildAnalysisPrompt, fallbackChapters, localAnalysis, normalizeChapters, normalizeVisionModelResult, parseModelJson, selectRepresentativeFrames, truncateTranscript, visionFrameLimit } from "./analysis.js";
 
 describe("local analysis", () => {
   it("keeps transcript and frames aligned in a readable result", async () => {
@@ -47,6 +47,11 @@ describe("local analysis", () => {
 });
 
 describe("vision model result", () => {
+  it("caps Groq vision requests at three images", () => {
+    expect(visionFrameLimit("groq", 10)).toBe(3);
+    expect(visionFrameLimit("openai", 10)).toBe(10);
+  });
+
   it("samples frames across the whole video while preserving original indexes", () => {
     const frames = Array.from({ length: 12 }, (_, index) => ({ filename: `frame-${index + 1}.jpg`, atMs: index * 6000 }));
     expect(selectRepresentativeFrames(frames, 6).map(({ index, frame }) => [index, frame.atMs])).toEqual([

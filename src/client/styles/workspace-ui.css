@@ -96,6 +96,23 @@
 .app-shell.companion-ui.workspace-ui .result-heading h1 { font-size: clamp(24px, 2.4vw, 32px); }
 .app-shell.companion-ui.workspace-ui .result-layout :is(.video-stage, .summary-block, .transcript-panel) { border-radius: 7px; }
 .app-shell.companion-ui.workspace-ui .session-loading { padding: 64px 0; font-size: 14px; }
+.app-shell.companion-ui.workspace-ui .user-providers { width: min(calc(100% - 64px), 720px); margin: 0 auto; padding: 32px 0 64px; }
+.app-shell.companion-ui.workspace-ui .user-providers h1 { margin: 0 0 8px; font-size: 28px; }
+.app-shell.companion-ui.workspace-ui .user-providers header p, .app-shell.companion-ui.workspace-ui .user-providers-hint, .app-shell.companion-ui.workspace-ui .user-providers-current, .app-shell.companion-ui.workspace-ui .user-providers-detected, .app-shell.companion-ui.workspace-ui .user-providers-privacy { color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+.app-shell.companion-ui.workspace-ui .user-providers-privacy { margin: 0; }
+.app-shell.companion-ui.workspace-ui .user-providers-privacy a { color: inherit; }
+.app-shell.companion-ui.workspace-ui .user-providers form { display: grid; gap: 16px; margin-top: 24px; }
+.app-shell.companion-ui.workspace-ui .user-providers label { display: grid; gap: 8px; font-size: 14px; }
+.app-shell.companion-ui.workspace-ui .user-providers input, .app-shell.companion-ui.workspace-ui .user-providers select { min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-strong, #c9c9c6); border-radius: 6px; font-size: 14px; }
+.app-shell.companion-ui.workspace-ui .user-providers-advanced { padding: 12px 0; border-top: 1px solid var(--line); }
+.app-shell.companion-ui.workspace-ui .user-providers-advanced summary { cursor: pointer; font-size: 14px; }
+.app-shell.companion-ui.workspace-ui .user-providers-advanced label { margin-top: 14px; }
+.app-shell.companion-ui.workspace-ui .user-providers-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.app-shell.companion-ui.workspace-ui .user-providers-notice { margin: 0; font-size: 14px; }
+@media (max-width: 640px) {
+  .app-shell.companion-ui.workspace-ui .user-providers { width: calc(100% - 32px); margin: 0 auto; padding-top: 28px; }
+  .app-shell.companion-ui.workspace-ui .user-providers h1 { font-size: 25px; }
+}
 .app-shell.companion-ui.workspace-ui .info-modal-head > .companion-portrait { width: 44px; height: 44px; }
 @media (max-width: 800px) {
   .app-shell.companion-ui.workspace-ui .welcome-layout { gap: 32px; grid-template-columns: 1fr; padding-top: 40px; }

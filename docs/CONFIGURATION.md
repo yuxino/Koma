@@ -42,14 +42,30 @@ Koma uses single-use, browser-bound OAuth state and PKCE S256. Its own HttpOnly 
 | ASR | `groq` | `whisper-large-v3-turbo` | `GROQ_API_KEY` |
 | ASR | `openai` | `whisper-1` | `OPENAI_API_KEY` |
 | ASR | `openai-compatible` | custom | `ASR_API_KEY` |
-| Vision | `dashscope` | `qwen3-vl-flash` | `DASHSCOPE_API_KEY` |
-| Vision | `openai` | `gpt-4.1-mini` | `OPENAI_API_KEY` |
-| Vision | `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` |
+| Vision | `dashscope` | `qwen3.8-flash` | `DASHSCOPE_API_KEY` |
+| Vision | `openai` | `gpt-6-luna` | `OPENAI_API_KEY` |
+| Vision | `gemini` | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` |
 | Vision | `openrouter` | `openrouter/free` | `OPENROUTER_API_KEY` |
-| Vision | `groq` | `meta-llama/llama-4-scout-17b-16e-instruct` | `GROQ_API_KEY` |
+| Vision | `groq` | `qwen/qwen3.8-27b` | `GROQ_API_KEY` |
+| Vision | `anthropic` | `claude-sonnet-5-5` | `ANTHROPIC_API_KEY` |
+| Vision | `deepseek` | `deepseek-flash` | `DEEPSEEK_API_KEY` |
+| Vision | `xai` | `grok-4.7` | `XAI_API_KEY` |
 | Vision | `openai-compatible` | custom | `VISION_API_KEY` |
 
 Override any preset with `ASR_MODEL`, `VISION_MODEL`, `ASR_BASE_URL`, or `VISION_BASE_URL`. A provider model rename does not require a code change.
+
+Koma adapts Chat Completions parameters to the selected provider and model:
+
+- Official OpenAI requests send `max_completion_tokens`. GPT-6 Luna also sends `reasoning_effort: "none"` so `temperature` remains valid and the output budget is spent on the JSON result.
+- Other GPT-6 / GPT-5 / o-series models omit `temperature` while reasoning stays enabled.
+- Gemini 3 and later omit deprecated `temperature`.
+- DashScope hybrid Qwen models send `enable_thinking: false` so structured extraction stays within the configured output limit.
+- Groq, OpenRouter, and generic OpenAI-compatible services keep `max_tokens` and `temperature`.
+- Anthropic requests omit `temperature` and keep a larger output budget for thinking. DeepSeek requests disable thinking so the JSON result stays intact. xAI Grok 4 requests omit `temperature`.
+
+`whisper-1` remains the OpenAI ASR preset because Koma needs `verbose_json` segment timestamps. OpenAI has scheduled that model for shutdown on 26 Feb 2027; keep using it until a timestamp-compatible replacement is available, or switch `ASR_PROVIDER` to Groq or DashScope.
+
+Retired vision IDs such as `qwen3-vl-flash`, `gemini-2.5-flash`, and `meta-llama/llama-4-scout-17b-16e-instruct` are rewritten to the current presets at startup and in the admin console.
 
 ## Free-tier demo
 
@@ -130,7 +146,7 @@ Vision services must support `POST /chat/completions` and `image_url`. Transcrip
 | `ASR_API_KEY` | provider key | Custom/override transcription key |
 | `ASR_BASE_URL` | provider preset | Custom/override transcription API URL |
 | `ASR_MODEL` | provider preset | Transcription model |
-| `VISION_PROVIDER` | `mock` without a key | `mock`, `dashscope`, `openai`, `gemini`, `openrouter`, `groq`, or `openai-compatible` |
+| `VISION_PROVIDER` | `mock` without a key | `mock`, `dashscope`, `openai`, `gemini`, `openrouter`, `groq`, `anthropic`, `deepseek`, `xai`, or `openai-compatible` |
 | `VISION_API_KEY` | provider key | Custom/override vision key |
 | `VISION_BASE_URL` | provider preset | Custom/override vision API URL |
 | `VISION_MODEL` | provider preset | Vision-language model |
@@ -142,7 +158,7 @@ Vision services must support `POST /chat/completions` and `image_url`. Transcrip
 | `FRAME_WIDTH` | `1280` | Key frame width |
 | `FRAME_SCENE_THRESHOLD` | `0.4` | Scene-change threshold (0–1) |
 | `MAX_FRAMES` | `18` | Maximum extracted key frames |
-| `VISION_MAX_FRAMES` | `10` | Frames sent to vision; capped at five for Groq |
+| `VISION_MAX_FRAMES` | `10` | Frames sent to vision; capped at three for Groq |
 | `VISION_TRANSCRIPT_CHARS` | `30000` | Transcript characters sent to vision |
 | `VISION_MAX_TOKENS` | `2000` | Vision output limit |
 | `ARTIFACT_MAX_TOKENS` | `6000` | Vision output limit when file artifacts are explicitly requested; ordinary summaries keep the smaller limit above |
@@ -151,6 +167,12 @@ Vision services must support `POST /chat/completions` and `image_url`. Transcrip
 | `TRUST_PROXY` | `false` | Trust the reverse proxy's client IP |
 
 Legacy `ANALYSIS_PROVIDER=openai-compatible` remains accepted, but new deployments should use `VISION_PROVIDER`.
+
+## User-owned models
+
+Signed-in users can paste their own API key in **My models**. Common providers are detected from the key prefix (`sk-ant-`, `AIza`, `sk-or-`, `xai-`, `gsk_`, `sk-proj-`). A generic `sk-` key asks the user to choose OpenAI, DeepSeek, or DashScope. Standard providers use built-in base URLs and default models; a custom base URL is only needed for an OpenAI-compatible endpoint.
+
+If the key can also transcribe, Koma uses it for ASR as well. Vision-only providers keep the site default transcription model. The key stays in the browser (`localStorage`) and is sent only with an analysis, JSON-generation, or retry request. The server uses it in memory for that live provider call, then drops it. User keys are not written to the database, disk, job records, or logs. Custom user base URLs must be public `https` addresses. Analysis falls back to the server default model when the browser has no saved key. Source: https://github.com/yuxino/Koma
 
 ## Administration and database
 
