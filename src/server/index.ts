@@ -16,6 +16,8 @@ import { observeMultipartCompletion } from "./http/multipart-completion.js";
 import { frontendResponseHeaders, registerFrontend } from "./http/frontend.js";
 import { ARTIFACT_FORMATS, MAX_OUTPUT_SCHEMA_CHARS, parseAnalysisSpec } from "./analysis/analysis-spec.js";
 import { generateAnalysisSpec, validateAnalysisSpecGenerationLanguage, validateAnalysisSpecGenerationRequest } from "./analysis/analysis-spec-ai.js";
+import { translateSubtitles } from "./analysis/subtitle-translate.js";
+import { detectTranscriptLanguage, needsSubtitleTranslation, parseSubtitleLanguage } from "./shared/subtitles.js";
 import { contentDisposition } from "./persistence/artifacts.js";
 import {
   adminAuthEnabled,
@@ -434,6 +436,46 @@ app.get("/api/jobs/:id/video", async (request: FastifyRequest<{ Params: { id: st
   return sendStoredObject(request, reply, job.inputObjectKey, normalizeVideoContentType(job.inputMimeType));
 });
 
+app.post("/api/jobs/:id/subtitles", { bodyLimit: 16 * 1024 }, async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+  reply.header("cache-control", "no-store");
+  if (!viewerMutationHeader(request)) return reply.code(403).send({ error: "用户请求校验失败。" });
+  if (!(await canAccessJob(request, request.params.id)).allowed) return reply.code(404).send({ error: "找不到这次分析。" });
+  const job = await loadJob(request.params.id);
+  if (!job) return reply.code(404).send({ error: "找不到这次分析。" });
+  if (job.status !== "done" || !job.result) return reply.code(409).send({ error: "字幕还没有准备好。" });
+
+  const body = request.body as { targetLanguage?: unknown; byok?: unknown } | undefined;
+  let targetLanguage;
+  try {
+    targetLanguage = parseSubtitleLanguage(body?.targetLanguage ?? "original");
+  } catch (error) {
+    return reply.code(400).send({ error: messageOf(error) });
+  }
+
+  const cached = job.result.subtitleTracks?.[targetLanguage];
+  if (cached) return reply.send(cached);
+
+  const secrets = byokSecrets(body?.byok);
+  try {
+    const cues = job.result.transcript || [];
+    const sourceLanguage = cues.length ? detectTranscriptLanguage(cues) : "en";
+    const providers = cues.length && needsSubtitleTranslation(sourceLanguage, targetLanguage)
+      ? await resolveProvidersFromByok(body?.byok)
+      : { vision: getRuntimeProviders().vision };
+    const translated = await translateSubtitles({
+      cues,
+      targetLanguage,
+      provider: providers.vision
+    });
+    job.result.subtitleTracks = { ...(job.result.subtitleTracks || {}), [targetLanguage]: translated };
+    updateJob(job, { result: job.result });
+    return reply.send(translated);
+  } catch (error) {
+    if ((error as { name?: string }).name === "AbortError") return;
+    return reply.code(statusCodeOf(error) || 502).send({ error: scrubSecrets(publicErrorMessage(error), secrets) });
+  }
+});
+
 async function sendStoredObject(request: FastifyRequest, reply: FastifyReply, key: string, mimeType: string, disposition?: string) {
   try {
     const object = await storedObjectInfo(key, { private: true, contentDisposition: disposition });
@@ -606,6 +648,12 @@ function messageOf(error: unknown): string {
 
 function publicErrorMessage(error: unknown): string {
   return scrubSecrets(messageOf(error));
+}
+
+function byokSecrets(input: unknown): string[] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return [];
+  const record = input as { apiKey?: unknown; asrApiKey?: unknown };
+  return [record.apiKey, record.asrApiKey].filter((value): value is string => typeof value === "string" && Boolean(value));
 }
 
 function statusCodeOf(error: unknown): number | undefined {

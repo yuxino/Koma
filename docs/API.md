@@ -150,7 +150,7 @@ This endpoint returns `extractedData` exactly. It returns `409` while the job is
 
 Fetch `downloadUrl` with the authorized session to download the persisted file. Video and frame URLs use the same access checks. OSS responses redirect to a short-lived signed URL; anyone who obtains that URL can use it until expiry. Koma currently generates text artifacts only; model-supplied base64 and binary files are not accepted.
 
-The browser also exports Markdown notes and SRT subtitles directly from the saved result, without another model request. These exports are separate from the model-generated `result.artifacts`.
+The browser also exports Markdown notes and SRT/WebVTT subtitles directly from the saved result. `POST /api/jobs/:id/subtitles` rebuilds timed cues from the stored ASR transcript and, when `targetLanguage` differs from the detected source language, translates those cues with the site vision model or an optional browser-only `byok` object. The request requires job access and `X-Koma-Client: 1`. Supported `targetLanguage` values are `original`, `zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`, `it`, `vi`, `th`, `id`, and `ar`. Videos with no speech return an empty cue list. Browser-held keys are used in memory for that request only and are not stored or logged. These exports are separate from the model-generated `result.artifacts`.
 
 ## My jobs
 
@@ -186,7 +186,7 @@ Administration endpoints are intended for the same-origin `/admin` console. Afte
 | `GET` | `/api/admin/users` | Read signed-in GitHub accounts with avatar, activity, and job/video counts |
 | `GET` | `/api/admin/jobs` | Read up to 200 persistent jobs, including owner, duration, and admin video URL |
 | `GET` | `/api/admin/jobs/:id` | Read the complete request, provider snapshot, result, owner, and media metadata |
-| `GET` | `/api/admin/jobs/:id/video` | Stream a stored job video for administrators; local files support byte ranges |
+| `GET` | `/api/admin/jobs/:id/video` | Stream a stored job video for administrators; local files support byte ranges. The `/admin` job list plays this URL inline |
 | `DELETE` | `/api/admin/jobs/:id` | Stop a job and permanently remove its database row and storage prefix |
 
 Settings responses never include plaintext API keys; they only expose `keyConfigured` and a last-four-character `keyHint` such as `••••1234`.
