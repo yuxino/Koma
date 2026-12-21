@@ -80,6 +80,21 @@ export async function copyStoredFile(key: string, target: string): Promise<void>
   await copyFile(localObjectPath(safeKey), target);
 }
 
+export async function storedObjectSize(key: string): Promise<number | null> {
+  const safeKey = normalizeKey(key);
+  try {
+    if (storageDriver() === "oss") {
+      const result = await (await getOssClient()).head(safeKey) as { res?: { headers?: Record<string, unknown> } };
+      const headers = result.res?.headers || {};
+      const size = Number(headers["content-length"] ?? headers["Content-Length"]);
+      return Number.isFinite(size) && size >= 0 ? size : null;
+    }
+    return (await stat(localObjectPath(safeKey))).size;
+  } catch {
+    return null;
+  }
+}
+
 export async function storedObjectInfo(key: string, options: { private?: boolean; contentDisposition?: string } = {}): Promise<{ path: string; size: number } | { url: string }> {
   const safeKey = normalizeKey(key);
   if (storageDriver() === "oss") {

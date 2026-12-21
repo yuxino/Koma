@@ -29,6 +29,30 @@ export interface PersistedJobRecord {
 }
 
 export type JobHistoryRecord = Omit<PersistedJobRecord, "analysisSpec" | "result" | "inputObjectKey" | "inputMimeType">;
+
+export interface AdminAccountOwner {
+  id: string;
+  login: string;
+  name: string | null;
+  avatarUrl: string;
+}
+
+export interface AdminJobHistoryRecord extends JobHistoryRecord {
+  durationMs: number | null;
+  inputMimeType: string | null;
+  owner: AdminAccountOwner | null;
+}
+
+export interface AdminAccountSummary extends AdminAccountOwner {
+  updatedAt: number;
+  jobCount: number;
+  activeJobCount: number;
+  failedJobCount: number;
+  videoCount: number;
+  lastJobAt: number | null;
+  lastActiveAt: number;
+  hasActiveSession: boolean;
+}
 type DatabaseDriver = "sqlite" | "mysql";
 
 let sqliteDatabase: DatabaseSync | null = null;
@@ -150,6 +174,83 @@ export async function listJobHistory(limit = 100): Promise<JobHistoryRecord[]> {
     ? (await mysqlPool!.query<RowDataPacket[]>(sql, [safeLimit]))[0] as Array<Record<string, unknown>>
     : sqliteDatabase!.prepare(sql).all(safeLimit) as Array<Record<string, unknown>>;
   return rows.map(historyFromRow);
+}
+
+export async function listAdminJobHistory(limit = 200): Promise<AdminJobHistoryRecord[]> {
+  await initializeDatabase();
+  const safeLimit = Math.min(500, Math.max(1, Math.floor(limit)));
+  const durationExpr = databaseDriver() === "mysql"
+    ? "CAST(JSON_UNQUOTE(JSON_EXTRACT(j.result_json, '$.durationMs')) AS UNSIGNED)"
+    : "CAST(json_extract(j.result_json, '$.durationMs') AS INTEGER)";
+  const sql = `
+    SELECT ${HISTORY_COLUMNS.map((column) => `j.${column}`).join(", ")},
+      j.input_mime_type AS input_mime_type,
+      ${durationExpr} AS duration_ms,
+      a.id AS owner_id, a.login AS owner_login, a.name AS owner_name, a.avatar_url AS owner_avatar_url
+    FROM koma_jobs j
+    LEFT JOIN koma_job_accounts ja ON ja.job_id = j.id
+    LEFT JOIN koma_accounts a ON a.id = ja.account_id
+    ORDER BY j.created_at DESC
+    LIMIT ?
+  `;
+  const rows = databaseDriver() === "mysql"
+    ? (await mysqlPool!.query<RowDataPacket[]>(sql, [safeLimit]))[0] as Array<Record<string, unknown>>
+    : sqliteDatabase!.prepare(sql).all(safeLimit) as Array<Record<string, unknown>>;
+  return rows.map(adminHistoryFromRow);
+}
+
+export async function listAdminAccounts(now = Date.now()): Promise<AdminAccountSummary[]> {
+  await initializeDatabase();
+  const sql = `
+    SELECT a.id, a.login, a.name, a.avatar_url, a.updated_at,
+      COUNT(j.id) AS job_count,
+      SUM(CASE WHEN j.status IN ('queued', 'processing') THEN 1 ELSE 0 END) AS active_job_count,
+      SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END) AS failed_job_count,
+      SUM(CASE WHEN j.media_available = 1 THEN 1 ELSE 0 END) AS video_count,
+      MAX(j.updated_at) AS last_job_at
+    FROM koma_accounts a
+    LEFT JOIN koma_job_accounts ja ON ja.account_id = a.id
+    LEFT JOIN koma_jobs j ON j.id = ja.job_id
+    GROUP BY a.id, a.login, a.name, a.avatar_url, a.updated_at
+    ORDER BY COALESCE(MAX(j.updated_at), a.updated_at) DESC, a.updated_at DESC
+  `;
+  const rows = databaseDriver() === "mysql"
+    ? (await mysqlPool!.query<RowDataPacket[]>(sql))[0] as Array<Record<string, unknown>>
+    : sqliteDatabase!.prepare(sql).all() as Array<Record<string, unknown>>;
+  const sessionRows = await queryDatabase(
+    "SELECT account_id, MAX(expires_at) AS last_expires FROM koma_account_sessions WHERE expires_at > ? GROUP BY account_id",
+    [now]
+  );
+  const activeSessions = new Set(sessionRows.map((row) => String(row.account_id)));
+  return rows.map((row) => {
+    const updatedAt = Number(row.updated_at);
+    const lastJobAt = row.last_job_at == null ? null : Number(row.last_job_at);
+    return {
+      id: String(row.id),
+      login: String(row.login),
+      name: row.name == null ? null : String(row.name),
+      avatarUrl: String(row.avatar_url || ""),
+      updatedAt,
+      jobCount: Number(row.job_count || 0),
+      activeJobCount: Number(row.active_job_count || 0),
+      failedJobCount: Number(row.failed_job_count || 0),
+      videoCount: Number(row.video_count || 0),
+      lastJobAt,
+      lastActiveAt: Math.max(updatedAt, lastJobAt || 0),
+      hasActiveSession: activeSessions.has(String(row.id))
+    };
+  });
+}
+
+export async function readAccount(id: string): Promise<(AccountUser & { updatedAt: number }) | null> {
+  const [row] = await queryDatabase("SELECT id, login, name, avatar_url, updated_at FROM koma_accounts WHERE id = ?", [id]);
+  return row ? {
+    id: String(row.id),
+    login: String(row.login),
+    name: row.name == null ? null : String(row.name),
+    avatarUrl: String(row.avatar_url || ""),
+    updatedAt: Number(row.updated_at)
+  } : null;
 }
 
 export async function listOwnedJobHistory(ownerId: string, limit = 100): Promise<JobHistoryRecord[]> {
@@ -343,6 +444,22 @@ function normalizeJobRow(row: Record<string, unknown>): PersistedJobRecord {
     result: row.result_json == null ? null : parseJson(row.result_json, null),
     inputObjectKey: typeof row.input_object_key === "string" ? row.input_object_key : null,
     inputMimeType: typeof row.input_mime_type === "string" ? row.input_mime_type : null
+  };
+}
+
+function adminHistoryFromRow(row: Record<string, unknown>): AdminJobHistoryRecord {
+  const duration = row.duration_ms == null || row.duration_ms === "" ? null : Number(row.duration_ms);
+  const ownerId = row.owner_id == null ? null : String(row.owner_id);
+  return {
+    ...historyFromRow(row),
+    durationMs: duration != null && Number.isFinite(duration) ? duration : null,
+    inputMimeType: typeof row.input_mime_type === "string" ? row.input_mime_type : null,
+    owner: ownerId ? {
+      id: ownerId,
+      login: String(row.owner_login || ""),
+      name: row.owner_name == null ? null : String(row.owner_name),
+      avatarUrl: String(row.owner_avatar_url || "")
+    } : null
   };
 }
 

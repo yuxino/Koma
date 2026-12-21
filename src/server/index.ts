@@ -26,9 +26,9 @@ import {
   isAdminSession,
   revokeAdminSession
 } from "./auth/admin-auth.js";
-import { databaseDriver, initializeDatabase, listJobHistory, claimLegacyJobs, listAccountJobHistory, listLegacyJobHistory, readJobAccount, readJobSource, markInterruptedJobs, type JobHistoryRecord } from "./persistence/database.js";
+import { databaseDriver, initializeDatabase, listAdminAccounts, listAdminJobHistory, claimLegacyJobs, listAccountJobHistory, listLegacyJobHistory, readAccount, readJobAccount, readJobSource, markInterruptedJobs, type AdminJobHistoryRecord, type JobHistoryRecord } from "./persistence/database.js";
 import { getRuntimeProviders, getSafeProviderSettings, initializeProviderSettings, resetProviderSettings, updateProviderSettings } from "./analysis/provider-runtime.js";
-import { copyStoredFile, makeStoredPrefixPrivate, initializeStorage, storageHealth, storedObjectInfo } from "./persistence/storage.js";
+import { copyStoredFile, makeStoredPrefixPrivate, initializeStorage, storageHealth, storedObjectInfo, storedObjectSize } from "./persistence/storage.js";
 import { readViewerOwnerId } from "./auth/viewer-session.js";
 
 import { beginGithubLogin, clearAccountCookie, clearGithubLoginCookie, completeGithubLogin, currentAccount, githubAuthEnabled, revokeAccountSession } from "./auth/github-auth.js";
@@ -178,16 +178,29 @@ app.post("/api/admin/settings/reset", async (request, reply) => {
   }
 });
 
+app.get("/api/admin/users", async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  return reply.header("cache-control", "no-store").send({ users: await listAdminAccounts() });
+});
+
 app.get("/api/admin/jobs", async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
-  return reply.header("cache-control", "no-store").send({ jobs: await listJobHistory(200) });
+  const jobs = (await listAdminJobHistory(200)).map(adminHistoryRecord);
+  return reply.header("cache-control", "no-store").send({ jobs });
 });
 
 app.get("/api/admin/jobs/:id", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
   if (!requireAdmin(request, reply)) return;
   const job = await loadJob(request.params.id);
   if (!job) return reply.code(404).send({ error: "找不到这次分析。" });
-  return reply.header("cache-control", "no-store").send(serializeJob(job));
+  return reply.header("cache-control", "no-store").send(await serializeAdminJob(job));
+});
+
+app.get("/api/admin/jobs/:id/video", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const job = await loadJob(request.params.id);
+  if (!job?.inputObjectKey || !job.mediaAvailable) return reply.code(404).send({ error: "找不到这段视频。" });
+  return sendStoredObject(request, reply, job.inputObjectKey, normalizeVideoContentType(job.inputMimeType));
 });
 
 app.delete("/api/admin/jobs/:id", async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
@@ -518,6 +531,31 @@ function viewerMutationHeader(request: FastifyRequest): boolean {
 
 function isSecureRequest(request: FastifyRequest): boolean {
   return request.protocol === "https" || (process.env.GITHUB_CALLBACK_URL || config.publicBaseUrl).startsWith("https://");
+}
+
+function adminHistoryRecord(job: AdminJobHistoryRecord) {
+  return {
+    ...job,
+    videoUrl: job.mediaAvailable ? `/api/admin/jobs/${job.id}/video` : null
+  };
+}
+
+async function serializeAdminJob(job: NonNullable<Awaited<ReturnType<typeof loadJob>>>) {
+  const serialized = serializeJob(job);
+  if (!serialized) return null;
+  const accountId = await readJobAccount(job.id) || job.accountId;
+  const account = accountId ? await readAccount(accountId) : null;
+  const sizeBytes = job.inputObjectKey && job.mediaAvailable ? await storedObjectSize(job.inputObjectKey) : null;
+  const videoUrl = job.mediaAvailable ? `/api/admin/jobs/${job.id}/video` : null;
+  return {
+    ...serialized,
+    mediaAvailable: job.mediaAvailable,
+    inputMimeType: job.inputMimeType || null,
+    sizeBytes,
+    videoUrl,
+    owner: account ? { id: account.id, login: account.login, name: account.name, avatarUrl: account.avatarUrl } : null,
+    result: serialized.result ? { ...serialized.result, videoUrl: videoUrl || serialized.result.videoUrl } : null
+  };
 }
 
 function publicHistoryRecord(job: JobHistoryRecord) {

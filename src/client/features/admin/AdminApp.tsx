@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../../shared/Icon.js";
+import { translateServerError } from "../../shared/errors.js";
+import { AdminAvatar } from "./AdminAvatar.js";
+import { AdminVideoPlayer } from "./AdminVideoPlayer.js";
+import { filterAdminJobs, filterAdminUsers, ownerLabel, type AdminOwner, type AdminUser, type JobStatusFilter } from "./admin-dashboard.js";
 import "../../styles/atelier-admin.css";
 
 type Language = "en" | "zh";
@@ -48,6 +52,10 @@ interface AdminJob {
   storagePrefix: string;
   mediaAvailable: boolean;
   error: string | null;
+  durationMs: number | null;
+  inputMimeType: string | null;
+  owner: AdminOwner | null;
+  videoUrl: string | null;
 }
 
 interface AnalysisSpec {
@@ -91,6 +99,11 @@ interface AdminJobDetail {
   providers: Record<StageName, { provider: string; model: string }>;
   result: AdminAnalysisResult | null;
   error: string | null;
+  mediaAvailable: boolean;
+  inputMimeType: string | null;
+  sizeBytes: number | null;
+  videoUrl: string | null;
+  owner: AdminOwner | null;
 }
 
 const copy = {
@@ -100,12 +113,16 @@ const copy = {
     password: "Administrator password", signIn: "Sign in", signingIn: "Signing in…", disabled: "Administration is disabled",
     disabledText: "Set ADMIN_PASSWORD in the deployment environment and restart Koma. No default password is provided.",
     providers: "AI providers", providersText: "Changes apply to new jobs. Running jobs keep the provider snapshot they started with.",
-    jobs: "Persistent jobs", jobsText: "Results and media remain replayable until an administrator permanently deletes the job.",
+    jobs: "Persistent jobs", jobsText: "Search by title, owner, or model. Play stored videos here without leaving the console.",
+    users: "Accounts", usersText: "GitHub accounts that have signed in, with avatars, activity, and stored video counts.",
     save: "Save providers", saving: "Saving…", reset: "Use environment defaults", refresh: "Refresh", logout: "Sign out",
     asr: "Speech transcription", vision: "Vision analysis", provider: "Provider", model: "Model", baseUrl: "Base URL", apiKey: "API Key",
     keyKeep: "Leave blank to keep the configured key", keyNew: "Paste a server-side API key", configured: "Key configured", missing: "No key",
-    sourceAdmin: "Managed in Koma", sourceEnvironment: "Environment defaults", active: "Active jobs", failed: "Failed", total: "History entries",
-    status: "Status", created: "Created", pipeline: "Pipeline", action: "Action", view: "Replay", details: "Details", clear: "Delete", empty: "No jobs have been recorded yet.",
+    sourceAdmin: "Managed in Koma", sourceEnvironment: "Environment defaults", active: "Active jobs", failed: "Failed", total: "History entries", usersCount: "Accounts",
+    status: "Status", created: "Created", pipeline: "Pipeline", action: "Action", view: "Replay", details: "Details", play: "Play", clear: "Delete", empty: "No jobs have been recorded yet.", emptyUsers: "No GitHub accounts have signed in yet.", noMatches: "No records match these filters.",
+    owner: "Owner", unclaimed: "Unclaimed / legacy", lastActive: "Last active", signedIn: "Signed in", sessionActive: "Active session", sessionIdle: "No active session", jobsCount: "Jobs", videos: "Videos", searchJobs: "Search jobs, owners, or errors", searchUsers: "Search accounts", allStatuses: "All statuses", allUsers: "All accounts", filterActive: "In progress", filterDone: "Complete", filterFailed: "Failed",
+    video: "Video", playVideo: "Play video", closePlayer: "Close player", fileSize: "File size", mimeType: "Format",
+    videoMissing: "This video file is missing or was deleted.", videoLoading: "Loading video…", videoUnsupported: "This browser cannot play the stored video format.", videoUnauthorized: "Administrator session expired. Sign in again to play this video.", videoFailed: "The video could not be loaded.", playUnavailable: "No stored video is available to play.", tableScrollHint: "Swipe sideways to see owner, status, and actions.",
     jobDetails: "Analysis details", closeDetails: "Close", fullReplay: "Open full replay", requestConfig: "Extraction request", requestConfigText: "The exact request captured when this job was created.",
     defaultAnalysis: "Default analysis", defaultAnalysisText: "Title, summary, chapters, tags, transcript, and key frames.", customAnalysis: "Custom extraction", instruction: "Analysis requirement", outputShape: "Expected JSON shape", outputFiles: "Output files", noOutputFiles: "No downloadable files requested",
     providerSnapshot: "Provider snapshot", providerSnapshotText: "Models used by this job; API keys are never shown.", result: "Analysis result", resultPending: "No result has been saved yet.", resultJson: "Complete result JSON", requestedData: "Requested data", generatedFiles: "Generated files",
@@ -119,12 +136,16 @@ const copy = {
     password: "管理员密码", signIn: "进入管理平台", signingIn: "正在登录…", disabled: "管理平台尚未启用",
     disabledText: "在部署环境中设置 ADMIN_PASSWORD 并重启 Koma。系统不会提供默认密码。",
     providers: "AI Provider", providersText: "修改只影响新任务；正在运行的任务会继续使用创建时的配置快照。",
-    jobs: "永久任务", jobsText: "结果与媒体会持续可回看，直到管理员在这里执行永久删除。",
+    jobs: "永久任务", jobsText: "可按标题、账号或模型搜索，并在后台直接播放已保存的视频。",
+    users: "账号", usersText: "展示已登录过的 GitHub 账号、头像、活跃时间和保存的视频数量。",
     save: "保存 Provider", saving: "正在保存…", reset: "恢复环境变量", refresh: "刷新", logout: "退出登录",
     asr: "语音听写", vision: "视觉分析", provider: "Provider", model: "模型", baseUrl: "Base URL", apiKey: "API Key",
     keyKeep: "留空则保留当前已配置的 Key", keyNew: "粘贴只保存在服务端的 API Key", configured: "已配置 Key", missing: "未配置 Key",
-    sourceAdmin: "由 Koma 后台管理", sourceEnvironment: "来自环境变量", active: "进行中任务", failed: "失败任务", total: "历史记录",
-    status: "状态", created: "创建时间", pipeline: "模型链路", action: "操作", view: "回看", details: "详情", clear: "删除", empty: "暂时还没有任务记录。",
+    sourceAdmin: "由 Koma 后台管理", sourceEnvironment: "来自环境变量", active: "进行中任务", failed: "失败任务", total: "历史记录", usersCount: "账号",
+    status: "状态", created: "创建时间", pipeline: "模型链路", action: "操作", view: "回看", details: "详情", play: "播放", clear: "删除", empty: "暂时还没有任务记录。", emptyUsers: "还没有 GitHub 账号登录过。", noMatches: "没有符合当前筛选的记录。",
+    owner: "所属账号", unclaimed: "未认领 / 旧任务", lastActive: "最近活跃", signedIn: "最近登录", sessionActive: "会话有效", sessionIdle: "无有效会话", jobsCount: "任务", videos: "视频", searchJobs: "搜索任务、账号或失败原因", searchUsers: "搜索账号", allStatuses: "全部状态", allUsers: "全部账号", filterActive: "进行中", filterDone: "已完成", filterFailed: "失败",
+    video: "视频", playVideo: "播放视频", closePlayer: "关闭播放器", fileSize: "文件大小", mimeType: "格式",
+    videoMissing: "这段视频文件已缺失或被删除。", videoLoading: "正在加载视频…", videoUnsupported: "当前浏览器无法播放这个视频格式。", videoUnauthorized: "管理员登录已失效，请重新登录后再播放。", videoFailed: "视频加载失败。", playUnavailable: "没有可播放的保存视频。", tableScrollHint: "左右滑动可查看账号、状态和操作。",
     jobDetails: "任务分析详情", closeDetails: "关闭", fullReplay: "打开完整回看", requestConfig: "提取配置", requestConfigText: "这里展示创建任务时实际保存的抓取要求。",
     defaultAnalysis: "默认分析", defaultAnalysisText: "标题、总结、章节、标签、字幕和关键帧。", customAnalysis: "自定义提取", instruction: "分析要求", outputShape: "期望 JSON 结构", outputFiles: "输出文件", noOutputFiles: "未要求生成下载文件",
     providerSnapshot: "任务模型快照", providerSnapshotText: "展示这个任务实际使用的模型；API Key 永远不会显示。", result: "分析结果", resultPending: "这个任务还没有保存分析结果。", resultJson: "完整结果 JSON", requestedData: "按要求提取的数据", generatedFiles: "生成文件",
@@ -142,6 +163,12 @@ export default function AdminApp() {
   const [settings, setSettings] = useState<ProviderSettings | null>(null);
   const [forms, setForms] = useState<Record<StageName, ProviderForm> | null>(null);
   const [jobs, setJobs] = useState<AdminJob[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [jobQuery, setJobQuery] = useState("");
+  const [userQuery, setUserQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<JobStatusFilter>("all");
+  const [userFilter, setUserFilter] = useState<string | null>(null);
+  const [playerJob, setPlayerJob] = useState<AdminJob | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<AdminJobDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -169,28 +196,32 @@ export default function AdminApp() {
   }, [session?.authenticated]);
 
   useEffect(() => {
-    if (!selectedJobId) return undefined;
+    if (!selectedJobId && !playerJob) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") closeJobDetail();
+      if (event.key !== "Escape") return;
+      if (playerJob) setPlayerJob(null);
+      else closeJobDetail();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [selectedJobId]);
+  }, [selectedJobId, playerJob]);
 
   async function loadDashboard() {
     try {
-      const [nextSettings, nextJobs] = await Promise.all([
+      const [nextSettings, nextJobs, nextUsers] = await Promise.all([
         fetchJson<ProviderSettings>("/api/admin/settings"),
-        fetchJson<{ jobs: AdminJob[] }>("/api/admin/jobs")
+        fetchJson<{ jobs: AdminJob[] }>("/api/admin/jobs"),
+        fetchJson<{ users: AdminUser[] }>("/api/admin/users")
       ]);
       setSettings(nextSettings);
       setForms(formsFromSettings(nextSettings));
       setJobs(nextJobs.jobs);
+      setUsers(nextUsers.users);
     } catch (cause) {
       if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
       setError(messageOf(cause));
@@ -199,8 +230,13 @@ export default function AdminApp() {
 
   async function loadJobs() {
     try {
-      const value = await fetchJson<{ jobs: AdminJob[] }>("/api/admin/jobs");
-      setJobs(value.jobs);
+      const [nextJobs, nextUsers] = await Promise.all([
+        fetchJson<{ jobs: AdminJob[] }>("/api/admin/jobs"),
+        fetchJson<{ users: AdminUser[] }>("/api/admin/users")
+      ]);
+      setJobs(nextJobs.jobs);
+      setUsers(nextUsers.users);
+      setPlayerJob((current) => current ? nextJobs.jobs.find((job) => job.id === current.id) || null : current);
     } catch (cause) {
       if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
     }
@@ -217,7 +253,7 @@ export default function AdminApp() {
 
   async function logout() {
     await fetch("/api/admin/session", { method: "DELETE", headers: adminHeaders(), credentials: "same-origin" });
-    setSession((current) => current ? { ...current, authenticated: false } : current); setSettings(null); setForms(null); setJobs([]); closeJobDetail();
+    setSession((current) => current ? { ...current, authenticated: false } : current); setSettings(null); setForms(null); setJobs([]); setUsers([]); setPlayerJob(null); closeJobDetail();
   }
 
   async function saveProviders(event: FormEvent) {
@@ -247,6 +283,7 @@ export default function AdminApp() {
       await fetchJson(`/api/admin/jobs/${encodeURIComponent(id)}`, { method: "DELETE", headers: adminHeaders() });
       setJobs((current) => current.filter((job) => job.id !== id));
       if (selectedJobId === id) closeJobDetail();
+      if (playerJob?.id === id) setPlayerJob(null);
     } catch (cause) { setError(messageOf(cause)); }
   }
 
@@ -264,6 +301,11 @@ export default function AdminApp() {
     setSelectedJobId(null); setJobDetail(null); setDetailError(""); setDetailLoading(false);
   }
 
+  function selectUser(id: string) {
+    setUserFilter((current) => current === id ? null : id);
+    document.getElementById("admin-jobs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function updateStage(stage: StageName, patch: Partial<ProviderForm>) {
     setForms((current) => current ? { ...current, [stage]: { ...current[stage], ...patch } } : current);
   }
@@ -276,8 +318,12 @@ export default function AdminApp() {
   const stats = useMemo(() => ({
     active: jobs.filter((job) => job.status === "queued" || job.status === "processing").length,
     failed: jobs.filter((job) => job.status === "failed").length,
-    total: jobs.length
-  }), [jobs]);
+    total: jobs.length,
+    users: users.length
+  }), [jobs, users]);
+  const visibleUsers = useMemo(() => filterAdminUsers(users, userQuery), [users, userQuery]);
+  const visibleJobs = useMemo(() => filterAdminJobs(jobs, { query: jobQuery, status: statusFilter, userId: userFilter }), [jobs, jobQuery, statusFilter, userFilter]);
+  const videoLabels = { missing: t.videoMissing, loading: t.videoLoading, unsupported: t.videoUnsupported, unauthorized: t.videoUnauthorized, failed: t.videoFailed };
 
   return <div className="admin-shell">
     <header className="site-header"><div className="header-inner"><a className="admin-brand" href="/"><img src="/koma-family-logo.png" alt="" /><span><strong>Koma</strong><small>{t.console}</small></span></a><div className="header-actions"><button className="header-button" type="button" onClick={() => setLanguage(language === "en" ? "zh" : "en")}>{t.language}</button>{session?.authenticated && <button className="header-button" type="button" onClick={logout}>{t.logout}</button>}<a className="header-button" href="/">{t.back}</a></div></div></header>
@@ -286,17 +332,52 @@ export default function AdminApp() {
       : !session.authenticated ? <main className="admin-centered"><form className="admin-login" onSubmit={login}><img src="/koma-family-logo.png" alt="" /><span>{t.console}</span><h1>{t.loginTitle}</h1><p>{t.loginText}</p><label><strong>{t.password}</strong><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus required /></label><button className="primary-button" type="submit" disabled={busy}>{busy ? t.signingIn : t.signIn}</button>{error && <p className="admin-error" role="alert">{error}</p>}</form></main>
       : <main className="admin-main">
         <section className="admin-heading"><div><span>{t.console}</span><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="admin-source"><i className={settings?.source === "admin" ? "online" : ""} /><span>{settings?.source === "admin" ? t.sourceAdmin : t.sourceEnvironment}<small>{settings?.updatedAt ? formatDate(settings.updatedAt, language) : "—"}</small></span></div></section>
-        <section className="admin-stats"><Stat value={stats.active} label={t.active} /><Stat value={stats.failed} label={t.failed} danger={stats.failed > 0} /><Stat value={stats.total} label={t.total} /><Stat value={settings ? `${settings.providers.asr.provider} + ${settings.providers.vision.provider}` : "—"} label={t.pipeline} wide /></section>
+        <section className="admin-stats"><Stat value={stats.active} label={t.active} /><Stat value={stats.failed} label={t.failed} danger={stats.failed > 0} /><Stat value={stats.total} label={t.total} /><Stat value={stats.users} label={t.usersCount} /><Stat value={settings ? `${settings.providers.asr.provider} + ${settings.providers.vision.provider}` : "—"} label={t.pipeline} wide /></section>
         <section className="admin-section"><div className="admin-section-head"><div><span>01</span><h2>{t.providers}</h2><p>{t.providersText}</p></div><button className="secondary-button" type="button" onClick={resetProviders} disabled={busy}>{t.reset}</button></div>
           {settings && forms && <form className="provider-grid" onSubmit={saveProviders}><ProviderEditor stage="asr" title={t.asr} value={forms.asr} options={settings.options.asr} t={t} onChange={(patch) => updateStage("asr", patch)} onSelect={(provider) => selectProvider("asr", provider)} /><ProviderEditor stage="vision" title={t.vision} value={forms.vision} options={settings.options.vision} t={t} onChange={(patch) => updateStage("vision", patch)} onSelect={(provider) => selectProvider("vision", provider)} /><div className="provider-actions">{error && <p className="admin-error" role="alert">{error}</p>}{notice && <p className="admin-notice" role="status">{notice}</p>}<button className="primary-button" type="submit" disabled={busy}>{busy ? t.saving : t.save}</button></div></form>}
         </section>
-        <section className="admin-section"><div className="admin-section-head"><div><span>02</span><h2>{t.jobs}</h2><p>{t.jobsText}</p></div><button className="secondary-button" type="button" onClick={() => void loadJobs()}>{t.refresh}</button></div><div className="job-table-wrap"><table className="job-table"><thead><tr><th>{t.status}</th><th>{t.created}</th><th>{t.pipeline}</th><th>{t.action}</th></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td><div className="job-title"><StatusDot status={job.status} /><span><strong>{job.title}</strong><small>{job.status} · {job.percent}% · {job.source}</small></span></div></td><td><span className="job-date">{formatDate(job.createdAt, language)}<small>{job.mediaAvailable ? "persistent media" : "no media"}</small></span></td><td><span className="job-pipeline">{job.asrProvider}<Icon name="arrow-right" size={13} />{job.visionProvider}<small>{job.visionModel || "mock"}</small></span></td><td><span className="job-actions"><button className="secondary-button" type="button" onClick={() => void openJobDetail(job.id)}>{t.details}</button><a className="secondary-button" href={`/jobs/${job.id}`} target="_blank" rel="noreferrer">{t.view}</a><button className="danger-button" type="button" onClick={() => void clearJob(job.id)}>{t.clear}</button></span></td></tr>)}{jobs.length === 0 && <tr><td className="empty-cell" colSpan={4}>{t.empty}</td></tr>}</tbody></table></div></section>
+        <section className="admin-section"><div className="admin-section-head"><div><span>02</span><h2>{t.users}</h2><p>{t.usersText}</p></div><button className="secondary-button" type="button" onClick={() => void loadJobs()}>{t.refresh}</button></div>
+          <div className="admin-toolbar"><label className="admin-search"><Icon name="search" size={14} /><input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder={t.searchUsers} /></label></div>
+          <p className="admin-table-hint">{t.tableScrollHint}</p>
+          <div className="job-table-wrap"><table className="job-table user-table"><thead><tr><th>{t.owner}</th><th>{t.jobsCount}</th><th>{t.lastActive}</th><th>{t.status}</th></tr></thead><tbody>{visibleUsers.map((user) => <tr key={user.id} className={userFilter === user.id ? "selected" : ""} onClick={() => selectUser(user.id)}><td><button className="admin-user-cell" type="button" aria-pressed={userFilter === user.id} onClick={(event) => { event.stopPropagation(); selectUser(user.id); }}><AdminAvatar owner={user} /><span><strong>{ownerLabel(user, user.login)}</strong><small>@{user.login} · {user.id}</small></span></button></td><td><span className="job-date">{user.jobCount}<small>{user.videoCount} {t.videos} · {user.failedJobCount} {t.failed}</small></span></td><td><span className="job-date">{formatDate(user.lastActiveAt, language)}<small>{t.signedIn} {formatDate(user.updatedAt, language)}</small></span></td><td><span className={`session-pill ${user.hasActiveSession ? "online" : ""}`}>{user.hasActiveSession ? t.sessionActive : t.sessionIdle}</span></td></tr>)}{users.length === 0 && <tr><td className="empty-cell" colSpan={4}>{t.emptyUsers}</td></tr>}{users.length > 0 && visibleUsers.length === 0 && <tr><td className="empty-cell" colSpan={4}>{t.noMatches}</td></tr>}</tbody></table></div>
+        </section>
+        <section className="admin-section" id="admin-jobs"><div className="admin-section-head"><div><span>03</span><h2>{t.jobs}</h2><p>{t.jobsText}</p></div><button className="secondary-button" type="button" onClick={() => void loadJobs()}>{t.refresh}</button></div>
+          <div className="admin-toolbar">
+            <label className="admin-search"><Icon name="search" size={14} /><input value={jobQuery} onChange={(event) => setJobQuery(event.target.value)} placeholder={t.searchJobs} /></label>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as JobStatusFilter)} aria-label={t.status}><option value="all">{t.allStatuses}</option><option value="active">{t.filterActive}</option><option value="done">{t.filterDone}</option><option value="failed">{t.filterFailed}</option></select>
+            <select value={userFilter || ""} onChange={(event) => setUserFilter(event.target.value || null)} aria-label={t.owner}><option value="">{t.allUsers}</option><option value="unowned">{t.unclaimed}</option>{users.map((user) => <option value={user.id} key={user.id}>{ownerLabel(user, user.login)}</option>)}</select>
+          </div>
+          <p className="admin-table-hint">{t.tableScrollHint}</p>
+          <div className="job-table-wrap"><table className="job-table admin-job-table"><thead><tr><th>{t.status}</th><th>{t.owner}</th><th>{t.created}</th><th>{t.pipeline}</th><th>{t.action}</th></tr></thead><tbody>{visibleJobs.map((job) => <tr key={job.id}><td><div className="job-title"><StatusDot status={job.status} /><span><strong>{job.title}</strong><small>{job.status} · {job.percent}% · {job.source}{job.durationMs ? ` · ${formatDuration(job.durationMs)}` : ""}{job.error ? ` · ${translateServerError(job.error, language, { preserveUnknown: true })}` : ""}</small></span></div></td><td><span className="admin-owner-cell"><AdminAvatar owner={job.owner} size={28} fallback={t.unclaimed} /><span><strong>{ownerLabel(job.owner, t.unclaimed)}</strong><small>{job.owner ? `@${job.owner.login}` : job.id}</small></span></span></td><td><span className="job-date">{formatDate(job.createdAt, language)}<small>{job.mediaAvailable ? (job.inputMimeType || "video") : t.videoMissing}</small></span></td><td><span className="job-pipeline">{job.asrProvider}<Icon name="arrow-right" size={13} />{job.visionProvider}<small>{job.visionModel || "mock"}</small></span></td><td><span className="job-actions"><button className="secondary-button" type="button" onClick={() => setPlayerJob(job)} disabled={!job.mediaAvailable} title={job.mediaAvailable ? t.playVideo : t.playUnavailable}>{t.play}</button><button className="secondary-button" type="button" onClick={() => void openJobDetail(job.id)}>{t.details}</button><a className="secondary-button" href={`/jobs/${job.id}`} target="_blank" rel="noreferrer">{t.view}</a><button className="danger-button" type="button" onClick={() => void clearJob(job.id)}>{t.clear}</button></span></td></tr>)}{jobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.empty}</td></tr>}{jobs.length > 0 && visibleJobs.length === 0 && <tr><td className="empty-cell" colSpan={5}>{t.noMatches}</td></tr>}</tbody></table></div></section>
       </main>}
-    {session?.authenticated && selectedJobId && <JobDetailModal detail={jobDetail} loading={detailLoading} error={detailError} language={language} t={t} jobId={selectedJobId} onClose={closeJobDetail} />}
+    {session?.authenticated && selectedJobId && <JobDetailModal detail={jobDetail} loading={detailLoading} error={detailError} language={language} t={t} jobId={selectedJobId} videoLabels={videoLabels} onClose={closeJobDetail} onPlay={() => { const job = jobs.find((item) => item.id === selectedJobId); if (job) setPlayerJob(job); }} />}
+    {session?.authenticated && playerJob && <VideoPlayerModal job={playerJob} language={language} t={t} videoLabels={videoLabels} onClose={() => setPlayerJob(null)} />}
   </div>;
 }
 
-function JobDetailModal({ detail, loading, error, language, t, jobId, onClose }: { detail: AdminJobDetail | null; loading: boolean; error: string; language: Language; t: typeof copy.en | typeof copy.zh; jobId: string; onClose: () => void }) {
+function VideoPlayerModal({ job, language, t, videoLabels, onClose }: { job: AdminJob; language: Language; t: typeof copy.en | typeof copy.zh; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; onClose: () => void }) {
+  return <div className="modal-backdrop admin-player-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <article className="admin-player-modal" role="dialog" aria-modal="true" aria-labelledby="admin-player-title">
+      <header className="job-detail-header">
+        <div><span>{t.playVideo}</span><h2 id="admin-player-title">{job.title}</h2><p>{job.id}</p></div>
+        <div className="job-detail-header-actions"><button className="modal-close" type="button" onClick={onClose} aria-label={t.closePlayer}><Icon name="close" size={18} /></button></div>
+      </header>
+      <div className="admin-player-body">
+        <div className="admin-player-owner"><AdminAvatar owner={job.owner} fallback={t.unclaimed} /><span><strong>{ownerLabel(job.owner, t.unclaimed)}</strong><small>{job.owner ? `@${job.owner.login}` : t.unclaimed} · {formatDate(job.createdAt, language)}</small></span></div>
+        <AdminVideoPlayer jobId={job.id} mediaAvailable={job.mediaAvailable} mimeType={job.inputMimeType} videoUrl={job.videoUrl} labels={videoLabels} />
+        <div className="job-detail-meta">
+          <DetailMetric label={t.status} value={`${job.status} · ${job.percent}%`} />
+          <DetailMetric label={t.duration} value={job.durationMs ? formatDuration(job.durationMs) : "—"} />
+          <DetailMetric label={t.mimeType} value={job.inputMimeType || "—"} />
+          <DetailMetric label={t.pipeline} value={`${job.asrProvider} → ${job.visionProvider}`} />
+        </div>
+        {job.error && <p className="admin-error" role="alert">{translateServerError(job.error, language, { preserveUnknown: true })}</p>}
+      </div>
+    </article>
+  </div>;
+}
+
+function JobDetailModal({ detail, loading, error, language, t, jobId, videoLabels, onClose, onPlay }: { detail: AdminJobDetail | null; loading: boolean; error: string; language: Language; t: typeof copy.en | typeof copy.zh; jobId: string; videoLabels: { missing: string; loading: string; unsupported: string; unauthorized: string; failed: string }; onClose: () => void; onPlay: () => void }) {
   const spec = detail?.analysisSpec || {};
   const custom = Boolean(spec.instruction || spec.outputSchema !== undefined || spec.artifactFormats?.length);
   const result = detail?.result;
@@ -304,12 +385,14 @@ function JobDetailModal({ detail, loading, error, language, t, jobId, onClose }:
     <article className="job-detail-modal" role="dialog" aria-modal="true" aria-labelledby="job-detail-title">
       <header className="job-detail-header">
         <div><span>{t.jobDetails}</span><h2 id="job-detail-title">{detail?.title || jobId}</h2><p>{detail?.id || jobId}</p></div>
-        <div className="job-detail-header-actions">{detail && <a className="secondary-button" href={`/jobs/${detail.id}`} target="_blank" rel="noreferrer">{t.fullReplay}</a>}<button className="modal-close" type="button" onClick={onClose} aria-label={t.closeDetails}><Icon name="close" size={18} /></button></div>
+        <div className="job-detail-header-actions">{detail?.mediaAvailable && <button className="secondary-button" type="button" onClick={onPlay}>{t.play}</button>}{detail && <a className="secondary-button" href={`/jobs/${detail.id}`} target="_blank" rel="noreferrer">{t.fullReplay}</a>}<button className="modal-close" type="button" onClick={onClose} aria-label={t.closeDetails}><Icon name="close" size={18} /></button></div>
       </header>
       <div className="job-detail-body">
         {loading ? <div className="job-detail-loading"><div className="admin-loader" /><p>{t.loadingDetails}</p></div>
           : error ? <p className="admin-error job-detail-error" role="alert">{error}</p>
           : detail && <>
+            <div className="admin-player-owner"><AdminAvatar owner={detail.owner} fallback={t.unclaimed} /><span><strong>{ownerLabel(detail.owner, t.unclaimed)}</strong><small>{detail.owner ? `@${detail.owner.login}` : t.unclaimed}</small></span></div>
+            <AdminVideoPlayer jobId={detail.id} mediaAvailable={detail.mediaAvailable} mimeType={detail.inputMimeType} videoUrl={detail.videoUrl} labels={videoLabels} />
             <div className="job-detail-meta">
               <DetailMetric label={t.status} value={`${detail.status} · ${detail.progress.percent}%`} />
               <DetailMetric label={t.source} value={detail.source} />
@@ -317,6 +400,8 @@ function JobDetailModal({ detail, loading, error, language, t, jobId, onClose }:
               <DetailMetric label={t.created} value={formatDate(detail.createdAt, language)} />
               <DetailMetric label={t.completed} value={detail.completedAt ? formatDate(detail.completedAt, language) : "—"} />
               <DetailMetric label={t.duration} value={result ? formatDuration(result.durationMs) : "—"} />
+              <DetailMetric label={t.fileSize} value={detail.sizeBytes != null ? formatBytes(detail.sizeBytes) : "—"} />
+              <DetailMetric label={t.mimeType} value={detail.inputMimeType || "—"} />
             </div>
 
             <section className="job-detail-section">
@@ -340,7 +425,7 @@ function JobDetailModal({ detail, loading, error, language, t, jobId, onClose }:
                 {Object.prototype.hasOwnProperty.call(result, "extractedData") && <DetailBlock label={t.requestedData}><pre>{prettyJson(result.extractedData)}</pre></DetailBlock>}
                 {result.artifacts?.length ? <DetailBlock label={t.generatedFiles}><div className="job-artifact-list">{result.artifacts.map((artifact) => artifact.downloadUrl ? <a key={artifact.id} href={artifact.downloadUrl}><span><strong>{artifact.name}</strong><small>{artifact.format.toUpperCase()} · {formatBytes(artifact.sizeBytes)}</small></span><Icon name="download" size={18} /></a> : <span key={artifact.id}>{artifact.name}</span>)}</div></DetailBlock> : null}
                 <details className="job-result-json"><summary>{t.resultJson}</summary><pre>{prettyJson(result)}</pre></details>
-              </> : <div className={`job-result-empty ${detail.status === "failed" ? "failed" : ""}`}><strong>{detail.error || detail.progress.detail || t.resultPending}</strong><p>{t.resultPending}</p></div>}
+              </> : <div className={`job-result-empty ${detail.status === "failed" ? "failed" : ""}`}><strong>{detail.error ? translateServerError(detail.error, language, { preserveUnknown: true }) : detail.progress.detail || t.resultPending}</strong><p>{t.resultPending}</p></div>}
             </section>
           </>}
       </div>

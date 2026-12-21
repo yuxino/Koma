@@ -5,7 +5,8 @@ Koma separates account ownership from operations:
 - GitHub sign-in opens a personal workspace. Web submissions and AI JSON generation require a signed-in account.
 - New jobs are private. The owner and an authenticated administrator can read their replay, video, key frames, extracted JSON, and generated files. A job ID alone grants no access, and there is no public-sharing switch for new jobs.
 - `/admin` uses its own password and session to manage providers, credentials, all jobs, and permanent deletion. GitHub users do not become administrators.
-- Job details show saved results, instructions, expected JSON, requested file formats, and the provider/model snapshot without keys.
+- The console lists signed-in GitHub accounts with avatars, last activity, session state, and job/video counts, and can play stored videos inline after an administrator-only access check.
+- Job details show saved results, instructions, expected JSON, requested file formats, owner, media size, and the provider/model snapshot without keys.
 - `ANALYSIS_REQUIRE_ADMIN=true`, when `ADMIN_PASSWORD` is configured, additionally requires an administrator session for AI JSON generation, analysis submissions, and retry. It does not replace GitHub sign-in.
 
 ## Existing jobs and migration
@@ -61,7 +62,7 @@ With `DB_AUTO_CREATE=true`, the configured account may create the `koma` databas
 
 The database contains encrypted provider settings plus the complete replay record: status, provider snapshot without keys, request, transcript, summary, chapters, tags, extracted JSON, artifact metadata, and storage object keys. It never stores plaintext provider keys or binary media. Account records contain the GitHub numeric ID, current login, display name, and avatar URL. Session tokens, OAuth state, and the temporary browser binding are stored as hashes; the short-lived PKCE verifier is server-side. GitHub access tokens and refresh tokens are not persisted.
 
-The job table loads lightweight metadata. Koma reads a job's complete request and result only after an administrator opens its detail drawer, which also links to the full replay and generated files.
+The job table loads lightweight metadata, including the owning account when one exists. Koma reads a job's complete request and result only after an administrator opens its detail drawer, which also links to the full replay, generated files, and an administrator-only video stream at `/api/admin/jobs/:id/video`. GitHub account cookies cannot open that stream.
 
 ## Persistent storage
 
