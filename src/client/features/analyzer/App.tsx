@@ -569,6 +569,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [defaultConfig, setDefaultConfig] = useState<AnalysisDraft | undefined>(initialAnalysisConfig.defaultConfig);
   const [generatingSchema, setGeneratingSchema] = useState(false);
   const [schemaOutcome, setSchemaOutcome] = useState<"idle" | "done" | "failed">("idle");
+  const [translatingSubtitles, setTranslatingSubtitles] = useState(false);
+  const [subtitleOutcome, setSubtitleOutcome] = useState<"idle" | "done" | "failed">("idle");
   const [schemaActionError, setSchemaActionError] = useState("");
   const [configNotice, setConfigNotice] = useState("");
   const [hasLegacyDraft, setHasLegacyDraft] = useState(() => {
@@ -601,7 +603,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     generatingSchema,
     schemaOutcome,
     busy,
-    uploadPercent
+    uploadPercent,
+    translatingSubtitles,
+    subtitleOutcome
   });
   const tabBaseTitle = hasResult
     ? (job.result?.title || (language === "zh" ? "Koma — AI 视频理解" : "Koma — AI Video Understanding"))
@@ -1211,7 +1215,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         </form>
       </section>}
       {job && !hasResult && <ProgressView job={job} progress={progress} error={error} onClear={leaveJob} onRetry={retryAnalysis} retrying={busy} language={language} />}
-      {hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} />}
+      {hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} onSubtitleStatus={(status) => { setTranslatingSubtitles(status.translating); setSubtitleOutcome(status.outcome); }} />}
     </main>
     {showAdvancedSettings && <AdvancedSettingsDialog language={language} outputSchema={editorInitialSchema} fieldDescriptions={editorInitialFieldDescriptions} initialView={schemaDialogInitialView} returnFocusRef={schemaDialogReturnFocusRef} onCancel={() => setShowAdvancedSettings(false)} onApply={(next) => {
       setOutputSchema(next.outputSchema);
@@ -1244,7 +1248,9 @@ function FitTitle({ children }: { children: ReactNode }) {
   return <h1 ref={ref}>{children}</h1>;
 }
 
-function ResultView({ job, onRestart, onDelete, language, byok }: { job: Job; onRestart: () => void; onDelete: (id: string) => Promise<boolean>; language: Language; byok?: unknown }) {
+function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus }: { job: Job; onRestart: () => void; onDelete: (id: string) => Promise<boolean>; language: Language; byok?: unknown; onSubtitleStatus?: (status: { translating: boolean; outcome: "idle" | "done" | "failed" }) => void }) {
+  const onSubtitleStatusRef = useRef(onSubtitleStatus);
+  onSubtitleStatusRef.current = onSubtitleStatus;
   const t = copy[language]; const result = job.result as AnalysisResult;
   const [selectedFrame, setSelectedFrame] = useState(0); const [currentMs, setCurrentMs] = useState(0); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
   const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
@@ -1266,9 +1272,10 @@ function ResultView({ job, onRestart, onDelete, language, byok }: { job: Job; on
     const original = originalCues(result.transcript || []);
     setDisplayCues(original);
     setSubtitleError("");
-    if (!original.length || subtitleLanguage === "original") { setTranslating(false); return undefined; }
+    if (!original.length || subtitleLanguage === "original") { setTranslating(false); onSubtitleStatusRef.current?.({ translating: false, outcome: "idle" }); return undefined; }
     const controller = new AbortController();
     setTranslating(true);
+    onSubtitleStatusRef.current?.({ translating: true, outcome: "idle" });
     void fetch(`/api/jobs/${encodeURIComponent(job.id)}/subtitles`, {
       method: "POST",
       credentials: "same-origin",
@@ -1279,13 +1286,17 @@ function ResultView({ job, onRestart, onDelete, language, byok }: { job: Job; on
     }).then(async (response) => {
       const body = await response.json().catch(() => ({})) as { error?: string; cues?: SubtitleCue[] };
       if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
-      if (!controller.signal.aborted) setDisplayCues(body.cues?.length ? body.cues : original);
+      if (!controller.signal.aborted) {
+        setDisplayCues(body.cues?.length ? body.cues : original);
+        onSubtitleStatusRef.current?.({ translating: false, outcome: "done" });
+      }
     }).catch((cause) => {
       if (controller.signal.aborted) return;
       setDisplayCues(original);
       setSubtitleError(translateServerError(cause instanceof Error ? cause.message : String(cause), language));
+      onSubtitleStatusRef.current?.({ translating: false, outcome: "failed" });
     }).finally(() => { if (!controller.signal.aborted) setTranslating(false); });
-    return () => controller.abort();
+    return () => { controller.abort(); onSubtitleStatusRef.current?.({ translating: false, outcome: "idle" }); };
   }, [job.id, subtitleLanguage, result.transcript, language, JSON.stringify(byok ?? null)]);
   useEffect(() => {
     if (!displayCues.length) { setTrackUrl(""); return undefined; }

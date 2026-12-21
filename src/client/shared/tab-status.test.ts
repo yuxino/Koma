@@ -23,7 +23,9 @@ describe("tab title copy", () => {
     ["en", { kind: "running", work: "analyze", percent: 45 }, "⏳ Analyzing (45%) · Koma"],
     ["zh", { kind: "running", work: "generate" }, "⏳ 生成字段中 · Koma"],
     ["en", { kind: "running", work: "upload", percent: 18 }, "⏳ Uploading (18%) · Koma"],
-    ["zh", { kind: "running", work: "retry" }, "⏳ 重试中 · Koma"]
+    ["zh", { kind: "running", work: "retry" }, "⏳ 重试中 · Koma"],
+    ["en", { kind: "running", work: "translate" }, "⏳ Translating subtitles · Koma"],
+    ["zh", { kind: "running", work: "translate" }, "⏳ 翻译字幕中 · Koma"]
   ] as const)("formats a running %s title", (language, activity, expected) => {
     expect(formatRunningTitle(activity, language)).toBe(expected);
   });
@@ -39,7 +41,9 @@ describe("tab title copy", () => {
     ["zh", { kind: "failed", work: "analyze" }, "✕ 分析失败 · Koma"],
     ["en", { kind: "failed", work: "analyze" }, "✕ Analysis failed · Koma"],
     ["zh", { kind: "failed", work: "generate" }, "✕ 生成失败 · Koma"],
-    ["en", { kind: "done", work: "generate" }, "✓ Fields ready · Koma"]
+    ["en", { kind: "done", work: "generate" }, "✓ Fields ready · Koma"],
+    ["zh", { kind: "done", work: "translate" }, "✓ 字幕已翻译 · Koma"],
+    ["en", { kind: "failed", work: "translate" }, "✕ Subtitle translation failed · Koma"]
   ] as const)("formats a completion %s title", (language, activity, expected) => {
     expect(formatCompletionTitle(activity, language)).toBe(expected);
   });
@@ -52,6 +56,7 @@ describe("tab activity derivation", () => {
     expect(deriveTabActivity({ busy: true, jobStatus: "failed" })).toEqual({ kind: "running", work: "retry" });
     expect(deriveTabActivity({ jobStatus: "processing", jobPercent: 45.4, jobStage: "interpreting" })).toEqual({ kind: "running", work: "analyze", percent: 45, stage: "interpreting" });
     expect(deriveTabActivity({ busy: true })).toEqual({ kind: "running", work: "start" });
+    expect(deriveTabActivity({ jobStatus: "done", translatingSubtitles: true })).toEqual({ kind: "running", work: "translate" });
   });
 
   it("reports analysis and generation completion after work stops", () => {
@@ -59,6 +64,8 @@ describe("tab activity derivation", () => {
     expect(deriveTabActivity({ jobStatus: "failed" })).toEqual({ kind: "failed", work: "analyze" });
     expect(deriveTabActivity({ schemaOutcome: "done" })).toEqual({ kind: "done", work: "generate" });
     expect(deriveTabActivity({ schemaOutcome: "failed" })).toEqual({ kind: "failed", work: "generate" });
+    expect(deriveTabActivity({ jobStatus: "done", subtitleOutcome: "done" })).toEqual({ kind: "done", work: "translate" });
+    expect(deriveTabActivity({ jobStatus: "done", subtitleOutcome: "failed" })).toEqual({ kind: "failed", work: "translate" });
     expect(deriveTabActivity({})).toEqual({ kind: "idle" });
   });
 });

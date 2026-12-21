@@ -1,6 +1,6 @@
 export type TabLanguage = "en" | "zh";
 export type TabActivityKind = "idle" | "running" | "done" | "failed";
-export type TabWorkKind = "analyze" | "generate" | "upload" | "retry" | "start";
+export type TabWorkKind = "analyze" | "generate" | "upload" | "retry" | "start" | "translate";
 export type FaviconBadge = "running" | "done" | "failed";
 
 export interface TabActivity {
@@ -29,14 +29,19 @@ const copy = {
     upload: "上传中",
     retry: "重试中",
     start: "准备中",
+    translate: "翻译字幕中",
     analyzeDone: "分析完成",
     analyzeFailed: "分析失败",
     generateDone: "字段已生成",
     generateFailed: "生成失败",
+    translateDone: "字幕已翻译",
+    translateFailed: "字幕翻译失败",
     notifyDone: "视频分析已完成，回到 Koma 查看结果。",
     notifyFailed: "视频分析未完成，回到 Koma 查看原因。",
     notifyGenerateDone: "输出字段已经生成，回到 Koma 继续确认。",
     notifyGenerateFailed: "输出字段生成失败，回到 Koma 重试。",
+    notifyTranslateDone: "翻译字幕已经生成，回到 Koma 查看。",
+    notifyTranslateFailed: "字幕翻译失败，回到 Koma 重试。",
     stage: {
       queued: "排队中",
       resolving: "检查链接",
@@ -56,14 +61,19 @@ const copy = {
     upload: "Uploading",
     retry: "Retrying",
     start: "Starting",
+    translate: "Translating subtitles",
     analyzeDone: "Analysis complete",
     analyzeFailed: "Analysis failed",
     generateDone: "Fields ready",
     generateFailed: "Field generation failed",
+    translateDone: "Subtitles translated",
+    translateFailed: "Subtitle translation failed",
     notifyDone: "Video analysis is complete. Return to Koma to review the result.",
     notifyFailed: "Video analysis did not finish. Return to Koma to see why.",
     notifyGenerateDone: "Output fields are ready. Return to Koma to review them.",
     notifyGenerateFailed: "Output field generation failed. Return to Koma to try again.",
+    notifyTranslateDone: "Translated subtitles are ready. Return to Koma to review them.",
+    notifyTranslateFailed: "Subtitle translation failed. Return to Koma to try again.",
     stage: {
       queued: "Queued",
       resolving: "Checking URL",
@@ -103,12 +113,14 @@ export function runningLabel(activity: TabActivity, language: TabLanguage): stri
   if (activity.work === "upload") return words.upload;
   if (activity.work === "retry") return words.retry;
   if (activity.work === "start") return words.start;
+  if (activity.work === "translate") return words.translate;
   return words.analyze;
 }
 
 export function completionLabel(activity: TabActivity, language: TabLanguage): string {
   const words = copy[language];
   if (activity.work === "generate") return activity.kind === "failed" ? words.generateFailed : words.generateDone;
+  if (activity.work === "translate") return activity.kind === "failed" ? words.translateFailed : words.translateDone;
   return activity.kind === "failed" ? words.analyzeFailed : words.analyzeDone;
 }
 
@@ -130,6 +142,9 @@ export function notificationCopy(activity: TabActivity, language: TabLanguage): 
   if (activity.work === "generate") {
     return { title, body: activity.kind === "failed" ? words.notifyGenerateFailed : words.notifyGenerateDone };
   }
+  if (activity.work === "translate") {
+    return { title, body: activity.kind === "failed" ? words.notifyTranslateFailed : words.notifyTranslateDone };
+  }
   return { title, body: activity.kind === "failed" ? words.notifyFailed : words.notifyDone };
 }
 
@@ -141,8 +156,11 @@ export function deriveTabActivity(input: {
   schemaOutcome?: "idle" | "done" | "failed";
   busy?: boolean;
   uploadPercent?: number | null;
+  translatingSubtitles?: boolean;
+  subtitleOutcome?: "idle" | "done" | "failed";
 }): TabActivity {
   if (input.generatingSchema) return { kind: "running", work: "generate" };
+  if (input.translatingSubtitles) return { kind: "running", work: "translate" };
   if (input.uploadPercent !== null && input.uploadPercent !== undefined) {
     return { kind: "running", work: "upload", percent: clampPercent(input.uploadPercent) };
   }
@@ -151,7 +169,11 @@ export function deriveTabActivity(input: {
     return { kind: "running", work: "analyze", percent: clampPercent(input.jobPercent), stage: input.jobStage ?? null };
   }
   if (input.busy && !input.jobStatus) return { kind: "running", work: "start" };
-  if (input.jobStatus === "done") return { kind: "done", work: "analyze" };
+  if (input.jobStatus === "done") {
+    if (input.subtitleOutcome === "failed") return { kind: "failed", work: "translate" };
+    if (input.subtitleOutcome === "done") return { kind: "done", work: "translate" };
+    return { kind: "done", work: "analyze" };
+  }
   if (input.jobStatus === "failed") return { kind: "failed", work: "analyze" };
   if (input.schemaOutcome === "done") return { kind: "done", work: "generate" };
   if (input.schemaOutcome === "failed") return { kind: "failed", work: "generate" };
