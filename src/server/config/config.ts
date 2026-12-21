@@ -2,7 +2,7 @@ import os from "node:os";
 import "dotenv/config";
 
 export type AsrProvider = "mock" | "dashscope" | "groq" | "openai" | "openai-compatible";
-export type VisionProvider = "mock" | "dashscope" | "openai" | "gemini" | "openrouter" | "groq" | "openai-compatible";
+export type VisionProvider = "mock" | "dashscope" | "openai" | "gemini" | "openrouter" | "groq" | "anthropic" | "deepseek" | "xai" | "openai-compatible";
 
 export interface ProviderPreset {
   baseUrl: string;
@@ -59,12 +59,46 @@ export const visionProviderPresets: Record<Exclude<VisionProvider, "mock">, Prov
     model: "qwen/qwen3.8-27b",
     keyEnv: "GROQ_API_KEY"
   },
+  anthropic: {
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-5-5",
+    keyEnv: "ANTHROPIC_API_KEY"
+  },
+  deepseek: {
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    keyEnv: "DEEPSEEK_API_KEY"
+  },
+  xai: {
+    baseUrl: "https://api.x.ai/v1",
+    model: "grok-4.7",
+    keyEnv: "XAI_API_KEY"
+  },
   "openai-compatible": {
     baseUrl: "",
     model: "",
     keyEnv: "VISION_API_KEY"
   }
 };
+
+export const visionProviderModels: Record<Exclude<VisionProvider, "mock" | "openai-compatible">, readonly string[]> = {
+  dashscope: ["qwen3.8-flash", "qwen3.8-plus"],
+  openai: ["gpt-6-luna", "gpt-6-sol"],
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
+  openrouter: ["openrouter/free"],
+  groq: ["qwen/qwen3.8-27b"],
+  anthropic: ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"],
+  deepseek: ["deepseek-flash"],
+  xai: ["grok-4.7"]
+};
+
+export const asrProviderModels: Record<Exclude<AsrProvider, "mock" | "openai-compatible">, readonly string[]> = {
+  dashscope: ["fun-asr-flash-2026-06-15"],
+  groq: ["whisper-large-v3-turbo"],
+  openai: ["whisper-1"]
+};
+
+export const asrCapableVisionProviders = ["openai", "groq", "dashscope"] as const;
 
 const dashscopeApiKey = process.env.DASHSCOPE_API_KEY || "";
 const dashscopeWorkspaceId = process.env.DASHSCOPE_WORKSPACE_ID || "";
@@ -81,7 +115,7 @@ const requestedAsrProvider = normalizeProvider<AsrProvider>(
 const legacyVisionProvider = process.env.ANALYSIS_PROVIDER === "openai-compatible" ? "openai-compatible" : process.env.ANALYSIS_PROVIDER;
 const requestedVisionProvider = normalizeProvider<VisionProvider>(
   process.env.VISION_PROVIDER || legacyVisionProvider,
-  ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "openai-compatible"],
+  ["mock", "dashscope", "openai", "gemini", "openrouter", "groq", "anthropic", "deepseek", "xai", "openai-compatible"],
   dashscopeApiKey ? "dashscope" : "mock"
 );
 const requestedDiarization = process.env.ASR_DIARIZATION;

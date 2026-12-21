@@ -59,7 +59,17 @@ const translations: Array<[RegExp, string]> = [
   [/这次分析已经消失了/, "This analysis is no longer available."],
   [/这张抽帧已经消失了/, "This frame is no longer available."],
   [/这段视频已经消失了/, "This video is no longer available."],
-  [/没有找到这个地址/, "This endpoint was not found."]
+  [/没有找到这个地址/, "This endpoint was not found."],
+  [/请粘贴 API Key|请填写 API Key/, "Paste an API key first."],
+  [/可能属于 OpenAI、DeepSeek 或通义千问/, "This API key could belong to OpenAI, DeepSeek, or DashScope. Choose the provider."],
+  [/无法识别这个 API Key/, "This API key could not be recognized. Choose a provider or use a custom endpoint."],
+  [/与所选服务商不一致/, "This API key does not match the selected provider."],
+  [/自定义接口需要填写 Base URL/, "A custom endpoint needs a base URL."],
+  [/自定义模型的 Base URL 只支持 https/, "Custom model base URLs must use https."],
+  [/自定义模型的 Base URL 无法解析/, "The custom model base URL could not be resolved."],
+  [/自定义模型配置无效/, "The custom model settings are invalid."],
+  [/Base URL 不能包含用户名或密码/, "The base URL cannot include a username or password."],
+  [/Base URL 不能包含查询参数或片段/, "The base URL cannot include a query or fragment."]
 ];
 
 export function translateServerError(message: string | null | undefined, language: Language, options: { preserveUnknown?: boolean } = {}): string {

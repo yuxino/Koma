@@ -6,6 +6,7 @@ import { registerTempAudio, removeTempAudio } from "./temp-audio.js";
 import { extractFullAudio } from "./video.js";
 import type { AudioSegment, TranscriptLine } from "../shared/types.js";
 import { getRuntimeProviders, type RuntimeProvider } from "../analysis/provider-runtime.js";
+import { scrubSecrets } from "../analysis/secret-scrub.js";
 import type { AsrProvider } from "../config/config.js";
 
 // 字幕级听写走同步 Fun-ASR-Flash（base64 直传，无需公网地址），
@@ -172,6 +173,7 @@ export async function requestSegmentSubtitle({
   }
   const response = await fetchImpl(`${nativeBaseUrl(baseUrl)}/services/aigc/multimodal-generation/generation`, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
@@ -196,7 +198,7 @@ export async function requestSegmentSubtitle({
   if (!response.ok) {
     const message = body.output?.message || (body as { message?: string }).message || (body as { code?: string }).code || `听写模型请求失败：${response.status}`;
     if (/ASR_RESPONSE_HAVE_NO_WORDS/.test(String(message))) return [];
-    throw new Error(message);
+    throw new Error(scrubSecrets(String(message), [apiKey]));
   }
   const sentence = body.output?.output?.sentence || body.output?.sentence;
   const words = Array.isArray(sentence?.words) ? sentence.words : [];
@@ -245,13 +247,14 @@ export async function requestOpenAICompatibleSubtitle({
 
   const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/audio/transcriptions`, {
     method: "POST",
+    redirect: "error",
     headers: { Authorization: `Bearer ${apiKey}` },
     body: form,
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
   });
   const body = await response.json().catch(() => ({})) as OpenAITranscriptionResponse;
   if (!response.ok) {
-    throw new Error(body.error?.message || body.message || `听写模型请求失败：${response.status}`);
+    throw new Error(scrubSecrets(body.error?.message || body.message || `听写模型请求失败：${response.status}`, [apiKey]));
   }
 
   const lines = (Array.isArray(body.segments) ? body.segments : [])
@@ -278,6 +281,7 @@ async function submitAsrTask({ fileUrl, apiKey, baseUrl, model, timeoutMs, fetch
 }): Promise<string> {
   const response = await fetchImpl(`${nativeBaseUrl(baseUrl)}/services/audio/asr/transcription`, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
@@ -292,7 +296,7 @@ async function submitAsrTask({ fileUrl, apiKey, baseUrl, model, timeoutMs, fetch
   });
   const body = await response.json().catch(() => ({})) as { output?: { message?: string; task_id?: string }; message?: string; code?: string };
   if (!response.ok) {
-    throw new Error(body.output?.message || body.message || body.code || `听写任务提交失败：${response.status}`);
+    throw new Error(scrubSecrets(body.output?.message || body.message || body.code || `听写任务提交失败：${response.status}`, [apiKey]));
   }
   const taskId = body.output?.task_id;
   if (!taskId) throw new Error("听写任务没有返回任务编号。");
@@ -314,13 +318,14 @@ async function pollAsrTask({ taskId, apiKey, baseUrl, timeoutMs, intervalMs = 25
     if (signal?.aborted) throw new DOMException("分析已取消。", "AbortError");
     const response = await fetchImpl(endpoint, {
       method: "GET",
+      redirect: "error",
       headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000)
     });
     const body = await response.json().catch(() => ({})) as AsrTaskResponse;
     const status = body.output?.task_status;
     if (status === "SUCCEEDED") return body;
-    if (status === "FAILED") throw new Error(`听写任务失败：${body.output?.message || "未知原因"}`);
+    if (status === "FAILED") throw new Error(scrubSecrets(`听写任务失败：${body.output?.message || "未知原因"}`, [apiKey]));
     await sleep(intervalMs);
   }
   throw new Error("听写任务超时，请稍后重试。");
@@ -336,9 +341,10 @@ export async function parseDiarizationTask(task: AsrTaskResponse, { apiKey, time
   const succeeded = results.find((result) => result.subtask_status === "SUCCEEDED" && result.transcription_url);
   if (!succeeded?.transcription_url) {
     const failed = results.find((result) => result.subtask_status === "FAILED");
-    throw new Error(failed?.message || "听写任务没有成功结果。");
+    throw new Error(scrubSecrets(failed?.message || "听写任务没有成功结果。", [apiKey]));
   }
   const response = await fetchImpl(succeeded.transcription_url, {
+    redirect: "error",
     headers: { Authorization: `Bearer ${apiKey}` },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
   });

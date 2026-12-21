@@ -65,7 +65,7 @@ curl -X POST http://localhost:3000/api/analysis-spec/generate \
 
 `instruction` 或 `additions` 至少要有一项非空内容，合计最长 4000 字符；`additions` 最多接受 8 个字符串。每个 JSON 叶子字段必须有且仅有一条同路径说明，不接受缺失、重复或多余路径。`lang` 可省略，仅支持 `en` 或 `zh`。请求体上限为 16 KiB，成功响应包含 `cache-control: no-store`。
 
-只有配置了真实视觉 Provider 及其凭据时，这个接口才可用。它与视频分析共用演示额度，无效请求会在消耗额度前被拒绝。模型第一次返回的内容若无法解析，或未通过 JSON 结构/路径校验，Koma 会用更严格的要求自动请求一次完整修复结果；修复后仍无效才返回 `502`，Provider 请求失败则不重试。
+服务器配置了真实视觉 Provider，或请求带上浏览器中的 `byok` 对象时，这个接口可用。用户 Key 只在这次请求的内存中使用，不会保存或写入日志。它与视频分析共用演示额度，无效请求会在消耗额度前被拒绝。模型第一次返回的内容若无法解析，或未通过 JSON 结构/路径校验，Koma 会用更严格的要求自动请求一次完整修复结果；修复后仍无效才返回 `502`，Provider 请求失败则不重试。
 
 无效输入返回 `400`，缺少账号会话返回 `401`，请求校验或可选管理员要求未通过返回 `403`，请求体过大返回 `413`，演示额度耗尽返回 `429`，Provider 请求失败或修复结果仍无效返回 `502`，视觉 Provider 不可用或未配置返回 `503`。
 
@@ -87,9 +87,12 @@ curl -X POST http://localhost:3000/api/analyze/url \
         { "name": "string", "price": 0, "atMs": 0 }
       ]
     },
-    "artifactFormats": ["json", "csv"]
+    "artifactFormats": ["json", "csv"],
+    "byok": { "apiKey": "YOUR_KEY", "provider": "openai" }
   }'
 ```
+
+`byok` 可省略。带上时，Koma 只在这次请求的内存中使用该 Key，不会写入服务器或日志。
 
 返回 `202`。这个 ID 同时组成私有回看地址 `/jobs/JOB_ID`：
 
@@ -111,6 +114,7 @@ curl -X POST 'http://localhost:3000/api/analyze/upload?lang=zh' \
   -F 'instruction=提取所有商品、价格和首次出现时间' \
   -F 'outputSchema={"products":[{"name":"string","price":0,"atMs":0}]}' \
   -F 'artifactFormats=["json","csv"]' \
+  -F 'byok={"apiKey":"YOUR_KEY","provider":"openai"}' \
   -F 'video=@demo.mp4'
 ```
 
@@ -156,6 +160,7 @@ curl -b cookies.txt http://localhost:3000/api/jobs/JOB_ID/extraction
 
 | 方法 | 地址 | 用途 |
 | --- | --- | --- |
+| `GET` | `/api/my/providers` | 读取站点默认 Provider、预设和模型列表。用户 API Key 不会保存在服务器，也不会返回 |
 | `GET` | `/api/my/jobs` | 读取账号最近 200 个任务，包含摘要、时长、状态和 `retryable` |
 | `GET` | `/api/my/jobs/legacy` | 列出当前已有 `koma_viewer` Cookie 能证明归属、尚未认领的任务 |
 | `POST` | `/api/my/jobs/claim` | 明确把这些浏览器任务转入当前账号；返回 `{ claimed }` |
@@ -164,7 +169,7 @@ curl -b cookies.txt http://localhost:3000/api/jobs/JOB_ID/extraction
 
 认领新增账号归属，并限制之后的回看和源站对象访问，但不能收回此前下载的文件或缓存的公开响应。它不会取得其他浏览器的任务，也不会覆盖已有账号归属。没有有效的旧 Cookie 时，列表为空、认领数为零；清除 Cookie 后不能靠任务 ID 恢复证明。如果对象私有权限设置失败，认领可返回 `503`，并且不会把任务分配给账号。
 
-只有失败且保留有效 MP4 直链或视频文件的任务可以重试。仅保留旧平台链接的任务不能重试；已经保存的视频文件仍可复用。重试复制原语言和分析要求，使用当前配置的 Provider，并保留原失败记录；有保存的视频时优先使用，不重新下载 URL。任务正在执行或已完成、来源缺失、保留视频无法读取时返回 `409`；其他账号的任务返回 `404`。重试同样受分析权限和单 IP 演示额度限制；保存的 URL 仍可能在新分析中因过期或站点问题而失败。
+只有失败且保留有效 MP4 直链或视频文件的任务可以重试。仅保留旧平台链接的任务不能重试；已经保存的视频文件仍可复用。重试复制原语言和分析要求；请求未带浏览器中的 `byok` 时使用站点默认 Provider，并保留原失败记录；有保存的视频时优先使用，不重新下载 URL。任务正在执行或已完成、来源缺失、保留视频无法读取时返回 `409`；其他账号的任务返回 `404`。重试同样受分析权限和单 IP 演示额度限制；保存的 URL 仍可能在新分析中因过期或站点问题而失败。
 
 `DELETE /api/jobs/:id` 返回 `405`，应使用账号或后台删除接口。删除会移除持久化记录和整个任务存储目录。当前没有把新账号任务改为公开的 API。
 

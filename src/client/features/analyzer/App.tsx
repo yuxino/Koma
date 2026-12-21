@@ -22,6 +22,8 @@ import { progressStepStates, translateProgressDetail } from "../../shared/progre
 import { translateTagCategory } from "../../shared/analysis-labels.js";
 import { WelcomeScreen } from "./WelcomeScreen.js";
 import { AccountMenu } from "./AccountMenu.js";
+import { UserProviders } from "./UserProviders.js";
+import { byokRequestPayload, byokVisionConfigured, loadByokConfig } from "./byok-config.js";
 import { GithubStarLink } from "./GithubStarLink.js";
 import { pageMetadata, publicLanguage, publicPath } from "../../shared/public-site.js";
 import { Icon } from "../../shared/Icon.js";
@@ -543,6 +545,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [error, setError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showProviders, setShowProviders] = useState(false);
+  const [userVisionConfigured, setUserVisionConfigured] = useState<boolean | null>(null);
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [editorInitialSchema, setEditorInitialSchema] = useState(initialAnalysisConfig.draft.outputSchema);
   const [editorInitialFieldDescriptions, setEditorInitialFieldDescriptions] = useState<AnalysisFieldDescription[]>(initialAnalysisConfig.draft.fieldDescriptions ?? []);
@@ -653,6 +657,17 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!authenticated) { setUserVisionConfigured(null); return; }
+    const controller = new AbortController();
+    const localReady = Boolean(accountId && byokVisionConfigured(loadByokConfig(window.localStorage, accountId)));
+    fetch("/api/my/providers", { cache: "no-store", signal: controller.signal })
+      .then((response) => response.ok ? response.json() as Promise<{ site?: { vision?: { configured?: boolean } } }> : null)
+      .then((info) => { if (info) setUserVisionConfigured(localReady || Boolean(info.site?.vision?.configured)); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [authenticated, accountId, showProviders]);
 
   useEffect(() => {
     if (auth.loading) return;
@@ -769,6 +784,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     };
   }, [job?.id, job?.status, language, t.jobMissing]);
 
+  function currentByok() {
+    return accountId ? byokRequestPayload(loadByokConfig(window.localStorage, accountId)) : undefined;
+  }
+
   async function startAnalysis(event?: FormEvent) {
     event?.preventDefault();
     if (!authenticated) { auth.expire(); return; }
@@ -807,7 +826,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       } else {
         if (!url.trim()) throw new Error(t.missingUrl);
         const directUrl = validateDirectVideoUrl(url);
-        const response = await fetch("/api/analyze/url", { method: "POST", headers: { "content-type": "application/json", ...analysisAccessHeaders }, body: JSON.stringify({ url: directUrl, lang: language, instruction: composedInstruction || undefined, outputSchema: parsedOutputSchema }) });
+        const response = await fetch("/api/analyze/url", { method: "POST", headers: { "content-type": "application/json", ...analysisAccessHeaders }, body: JSON.stringify({ url: directUrl, lang: language, instruction: composedInstruction || undefined, outputSchema: parsedOutputSchema, byok: currentByok() }) });
         const body = await response.json().catch(() => ({})) as { jobId?: string; error?: string };
         if (!isCurrent()) return;
         if (response.status === 401) auth.expire();
@@ -861,6 +880,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       // so append extraction fields before the video part.
       if (composedInstruction) formData.append("instruction", composedInstruction);
       if (parsedOutputSchema !== undefined) formData.append("outputSchema", JSON.stringify(parsedOutputSchema));
+      const byok = currentByok();
+      if (byok) formData.append("byok", JSON.stringify(byok));
       formData.append("video", video);
       xhr.send(formData);
     });
@@ -871,7 +892,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const isCurrent = currentWorkspaceRequest();
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/my/jobs/${job.id}/retry`, { method: "POST", headers: analysisAccessHeaders });
+      const response = await fetch(`/api/my/jobs/${job.id}/retry`, { method: "POST", headers: { "content-type": "application/json", ...analysisAccessHeaders }, body: JSON.stringify({ byok: currentByok() }) });
       if (!isCurrent()) return;
       if (response.status === 401) auth.expire();
       const body = await response.json() as { jobId?: string; error?: string };
@@ -922,6 +943,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setShowAdvancedSettings(false);
     setJob(null);
     setShowHistory(false);
+    setShowProviders(false);
     setBusy(false);
     setFile(null);
     setUrl("");
@@ -966,7 +988,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       setSchemaActionError(t.requestTooLong);
       return;
     }
-    if (serviceInfo?.configured?.analysis === false) {
+    if ((userVisionConfigured ?? serviceInfo?.configured?.analysis) === false) {
       setSchemaActionError(t.schemaUnavailable);
       return;
     }
@@ -987,7 +1009,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         method: "POST",
         headers: { "content-type": "application/json", ...analysisAccessHeaders },
         cache: "no-store",
-        body: JSON.stringify({ instruction: instruction.trim(), additions, lang: language }),
+        body: JSON.stringify({ instruction: instruction.trim(), additions, lang: language, byok: currentByok() }),
         signal: controller.signal
       });
       const body = await response.json().catch(() => ({})) as { outputSchema?: unknown; fieldDescriptions?: unknown; error?: string };
@@ -1062,6 +1084,11 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setShowHistory(true);
   }
 
+  function enterProviders() {
+    leaveJob();
+    setShowProviders(true);
+  }
+
   async function signOut() {
     setSigningOut(true); setAccountError("");
     try { await auth.logout(); leaveJob(); }
@@ -1086,9 +1113,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
     <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory ? goHome : undefined} label={t.backHome} />
-      {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive ? "selected" : ""} aria-current={!libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
+      {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} />{isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
-      <AccountMenu language={language} session={auth.session} loading={auth.loading} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
+      <AccountMenu language={language} session={auth.session} loading={auth.loading} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
     </div></div></header>
 
     <main className="main-shell">
@@ -1096,7 +1123,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       {auth.loading && !isPublicEntry && !job && <div className="session-loading" role="status"><span>{language === "zh" ? "正在打开工作区…" : "Opening your workspace…"}</span></div>}
       {(!auth.loading || isPublicEntry) && !authenticated && !job && <WelcomeScreen language={language} enabled={auth.session?.enabled ?? isPublicEntry} unavailable={auth.unavailable} expired={auth.expired} error={error} onRefresh={auth.refresh} onHelp={() => setShowSettings(true)} />}
       {authenticated && !job && showHistory && <WorkspaceLibrary key={accountId} language={language} onOpen={openHistoryJob} onDelete={deleteOwnedJob} onNew={goHome} onUnauthorized={auth.expire} legacyJobCount={auth.session?.legacyJobCount || 0} onClaimed={auth.refresh} />}
-      {authenticated && !job && !showHistory && <section className="landing-layout workspace-compose">
+      {authenticated && !job && showProviders && accountId && <UserProviders language={language} accountId={accountId} onUnauthorized={auth.expire} />}
+      {authenticated && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
         <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "选择视频，填写需要整理的内容。结果会保存在「我的视频」中。" : "Choose a video and describe what you need. Results are saved in My videos."}</p></div></header>
 
         <form className="capture-card" onSubmit={startAnalysis} aria-busy={busy || generatingSchema} aria-label={t.startOne}>

@@ -28,6 +28,8 @@ import {
 } from "./auth/admin-auth.js";
 import { databaseDriver, initializeDatabase, listJobHistory, claimLegacyJobs, listAccountJobHistory, listLegacyJobHistory, readJobAccount, readJobSource, markInterruptedJobs, type JobHistoryRecord } from "./persistence/database.js";
 import { getRuntimeProviders, getSafeProviderSettings, initializeProviderSettings, resetProviderSettings, updateProviderSettings } from "./analysis/provider-runtime.js";
+import { getPublicProviderCatalog, resolveProvidersFromByok } from "./analysis/account-providers.js";
+import { scrubSecrets } from "./analysis/secret-scrub.js";
 import { copyStoredFile, makeStoredPrefixPrivate, initializeStorage, storageHealth, storedObjectInfo } from "./persistence/storage.js";
 import { readViewerOwnerId } from "./auth/viewer-session.js";
 
@@ -41,7 +43,7 @@ await initializeProviderSettings();
 const app = Fastify({
   logger: {
     serializers: { req: (request) => ({ method: request.method, url: String(request.url || "").split("?", 1)[0], hostname: request.hostname, remoteAddress: request.ip }) },
-    redact: ["req.headers.cookie", "req.headers.authorization", "res.headers.set-cookie"]
+    redact: ["req.headers.cookie", "req.headers.authorization", "res.headers.set-cookie", "req.body", "req.body.byok", "req.body.apiKey", "req.body.asrApiKey"]
   },
   bodyLimit: 64 * 1024, trustProxy: config.trustProxy
 });
@@ -62,7 +64,7 @@ app.get("/api/health", async () => {
     analysisProvider: providers.vision.provider,
     models: { asr: providers.asr.model || null, vision: providers.vision.model || null },
     limits: { maxUploadBytes: config.maxUploadBytes, maxDurationSeconds: config.maxDurationSeconds },
-    features: { githubLogin: true, privateWorkspace: true, legacyClaim: true, jobRetry: true, customExtraction: true, analysisSpecGeneration: true, rawExtractionEndpoint: true, downloadableArtifacts: true, permanentReplay: true, viewerHistory: true, viewerOwnedDeletion: true, artifactFormats: ARTIFACT_FORMATS, admin: adminAuthEnabled(), analysisRequiresAdmin: analysisAuthRequired() },
+    features: { githubLogin: true, privateWorkspace: true, legacyClaim: true, jobRetry: true, customExtraction: true, analysisSpecGeneration: true, rawExtractionEndpoint: true, downloadableArtifacts: true, permanentReplay: true, viewerHistory: true, viewerOwnedDeletion: true, userProviders: true, artifactFormats: ARTIFACT_FORMATS, admin: adminAuthEnabled(), analysisRequiresAdmin: analysisAuthRequired() },
     configured: { github: githubAuthEnabled(), asr: asrConfigured, vision: visionConfigured, analysis: visionConfigured },
     database: { driver: databaseDriver() },
     storage: storageHealth(),
@@ -77,7 +79,7 @@ app.post("/api/analysis-spec/generate", { bodyLimit: 16 * 1024, onRequest: requi
   let additions: string[];
   let language: "en" | "zh" | undefined;
   try {
-    const body = request.body as { instruction?: unknown; additions?: unknown; lang?: unknown } | undefined;
+    const body = request.body as { instruction?: unknown; additions?: unknown; lang?: unknown; byok?: unknown } | undefined;
     ({ instruction, additions } = validateAnalysisSpecGenerationRequest(body?.instruction, body?.additions));
     language = validateAnalysisSpecGenerationLanguage(body?.lang);
   } catch (error) {
@@ -93,10 +95,12 @@ app.post("/api/analysis-spec/generate", { bodyLimit: 16 * 1024, onRequest: requi
   request.raw.once("aborted", abortGeneration);
   reply.raw.once("close", abortOnClosedResponse);
   try {
-    return reply.send(await generateAnalysisSpec({ instruction, additions, language, signal: controller.signal }));
+    const body = request.body as { byok?: unknown } | undefined;
+    const providers = await resolveProvidersFromByok(body?.byok);
+    return reply.send(await generateAnalysisSpec({ instruction, additions, language, provider: providers.vision, signal: controller.signal }));
   } catch (error) {
     if (controller.signal.aborted) return;
-    return reply.code(statusCodeOf(error) || 502).send({ error: messageOf(error) });
+    return reply.code(statusCodeOf(error) || 502).send({ error: publicErrorMessage(error) });
   } finally {
     request.raw.off("aborted", abortGeneration);
     reply.raw.off("close", abortOnClosedResponse);
@@ -196,6 +200,12 @@ app.delete("/api/admin/jobs/:id", async (request: FastifyRequest<{ Params: { id:
   return reply.code(204).send();
 });
 
+app.get("/api/my/providers", async (request, reply) => {
+  const user = await requireAccount(request, reply);
+  if (!user) return;
+  return reply.header("cache-control", "no-store").send(getPublicProviderCatalog());
+});
+
 app.get("/api/my/jobs", async (request, reply) => {
   const user = await requireAccount(request, reply);
   if (!user) return;
@@ -244,8 +254,14 @@ app.post<{ Params: { id: string } }>("/api/my/jobs/:id/retry", { onRequest: requ
   if (!await canRetryJob(previous)) return reply.code(409).send({ error: "原视频已不可用，请重新上传或粘贴 MP4 直链。" });
   if (!acceptDemoRequest(request, reply)) return;
   let next: Job | undefined;
+  let providers;
   try {
-    next = await createJob({ source: previous.source, title: previous.title, language: previous.language, analysisSpec: previous.analysisSpec, accountId: user.id, sourceUrl: previous.sourceUrl });
+    providers = await resolveProvidersFromByok((request.body as { byok?: unknown } | undefined)?.byok);
+  } catch (error) {
+    return reply.code(400).send({ error: publicErrorMessage(error) });
+  }
+  try {
+    next = await createJob({ source: previous.source, title: previous.title, language: previous.language, analysisSpec: previous.analysisSpec, accountId: user.id, sourceUrl: previous.sourceUrl, providers });
     if (previous.inputObjectKey && previous.mediaAvailable) {
       next.inputPath = join(next.dir, `input${extensionFor(previous.inputObjectKey)}`);
       next.inputMimeType = previous.inputMimeType;
@@ -301,17 +317,18 @@ app.post("/api/analyze/upload", { onRequest: requireAnalysisAccess }, async (req
     completion.assertComplete();
     if (!job) return reply.code(400).send({ error: "没有找到视频文件。" });
     const analysisSpec = parseAnalysisSpec(fields);
+    const providers = await resolveProvidersFromByok(fields.byok);
     uploadSignal?.throwIfAborted();
     if (!acceptDemoRequest(request, reply)) {
       await deleteJob(job.id);
       return;
     }
-    updateJob(job, { analysisSpec });
+    updateJob(job, { analysisSpec, providers });
     enqueueAnalysis(job);
     return reply.code(202).send({ jobId: job.id });
   } catch (error) {
     if (job) await deleteJob(job.id);
-    return reply.code(statusCodeOf(error) || 400).send({ error: messageOf(error) });
+    return reply.code(statusCodeOf(error) || 400).send({ error: publicErrorMessage(error) });
   } finally {
     completion?.dispose();
   }
@@ -320,21 +337,21 @@ app.post("/api/analyze/upload", { onRequest: requireAnalysisAccess }, async (req
 app.post("/api/analyze/url", { onRequest: requireAnalysisAccess }, async (request: FastifyRequest, reply: FastifyReply) => {
   let job: Job | undefined;
   try {
-    const body = request.body as { url?: unknown; lang?: unknown; instruction?: unknown; outputSchema?: unknown; artifactFormats?: unknown } | undefined;
+    const body = request.body as { url?: unknown; lang?: unknown; instruction?: unknown; outputSchema?: unknown; artifactFormats?: unknown; byok?: unknown } | undefined;
     const url = validateDirectVideoUrl(body?.url);
     const analysisSpec = parseAnalysisSpec({ instruction: body?.instruction, outputSchema: body?.outputSchema, artifactFormats: body?.artifactFormats });
     if (!acceptDemoRequest(request, reply)) return;
     const user = await requireAccount(request, reply);
     if (!user) return;
     const accountId = user.id;
-    job = await createJob({ source: "url", title: new URL(url).pathname.split("/").pop() || "视频地址", language: requestLanguage(body?.lang), analysisSpec, accountId, sourceUrl: url });
+    job = await createJob({ source: "url", title: new URL(url).pathname.split("/").pop() || "视频地址", language: requestLanguage(body?.lang), analysisSpec, accountId, sourceUrl: url, providers: await resolveProvidersFromByok(body?.byok) });
     job.sourceUrl = url;
     updateJob(job, { progress: { stage: "queued", percent: 5, detail: "任务已经进入处理队列。" } });
     enqueueAnalysis(job);
     return reply.code(202).send({ jobId: job.id });
   } catch (error) {
     if (job) await deleteJob(job.id);
-    return reply.code(statusCodeOf(error) || 400).send({ error: messageOf(error) });
+    return reply.code(statusCodeOf(error) || 400).send({ error: publicErrorMessage(error) });
   }
 });
 
@@ -547,6 +564,10 @@ function normalizeVideoContentType(value: string | undefined): string {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function publicErrorMessage(error: unknown): string {
+  return scrubSecrets(messageOf(error));
 }
 
 function statusCodeOf(error: unknown): number | undefined {

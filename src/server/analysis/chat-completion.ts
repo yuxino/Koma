@@ -20,6 +20,7 @@ export interface ChatCompletionBody {
   max_completion_tokens?: number;
   reasoning_effort?: "none";
   enable_thinking?: boolean;
+  thinking?: { type: "disabled" };
 }
 
 export class ChatCompletionUpstreamError extends Error {
@@ -46,12 +47,16 @@ export function buildChatCompletionBody({
   };
   const disableOpenAIReasoning = supportsOpenAIReasoningNone(model);
 
-  if (usesMaxCompletionTokens(provider, model)) body.max_completion_tokens = maxTokens;
-  else body.max_tokens = maxTokens;
+  const outputLimit = provider.provider === "anthropic" || model.startsWith("claude-")
+    ? Math.max(maxTokens, 8000)
+    : maxTokens;
+  if (usesMaxCompletionTokens(provider, model)) body.max_completion_tokens = outputLimit;
+  else body.max_tokens = outputLimit;
 
   if (disableOpenAIReasoning) body.reasoning_effort = "none";
   if (!shouldOmitTemperature(provider, model, disableOpenAIReasoning)) body.temperature = temperature;
   if (shouldDisableDashScopeThinking(provider, model)) body.enable_thinking = false;
+  if (shouldDisableDeepSeekThinking(provider, model)) body.thinking = { type: "disabled" };
   return body;
 }
 
@@ -67,6 +72,7 @@ export async function requestChatCompletion({
   const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   const response = await fetch(chatCompletionUrl(provider.baseUrl), {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${provider.apiKey}`,
       "content-type": "application/json",
@@ -121,7 +127,18 @@ function supportsOpenAIReasoningNone(model: string): boolean {
 
 function shouldOmitTemperature(provider: RuntimeProvider<string>, model: string, reasoningDisabled: boolean): boolean {
   if (isOpenAIReasoningModel(model) && !reasoningDisabled) return true;
+  if (provider.provider === "anthropic" || model.toLowerCase().startsWith("claude-")) return true;
+  if (provider.provider === "xai" || /^grok-4/i.test(model)) return true;
   return isGeminiSamplingDeprecated(provider, model);
+}
+
+function shouldDisableDeepSeekThinking(provider: RuntimeProvider<string>, model: string): boolean {
+  if (provider.provider === "deepseek") return true;
+  try {
+    return new URL(provider.baseUrl).hostname === "api.deepseek.com" || /^deepseek-/i.test(model);
+  } catch {
+    return /^deepseek-/i.test(model);
+  }
 }
 
 function isGeminiSamplingDeprecated(provider: RuntimeProvider<string>, model: string): boolean {
@@ -154,7 +171,8 @@ function sanitizedUpstreamMessage(status: number, body: ChatCompletionResponse, 
   if (apiKey) safe = safe.split(apiKey).join("[redacted]");
   safe = safe
     .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
-    .replace(/\b(?:sk|key)-[A-Za-z0-9._-]{8,}\b/gi, "[redacted]")
+    .replace(/\b(?:sk|key|gsk|xai)-?[A-Za-z0-9._-]{8,}\b/gi, "[redacted]")
+    .replace(/\bAIza[A-Za-z0-9._-]{8,}\b/g, "[redacted]")
     .replace(/<[^>]*>/g, "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")

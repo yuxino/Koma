@@ -65,7 +65,7 @@ The response is not a job and contains no video analysis. `outputSchema` is alwa
 
 At least one non-empty `instruction` or `additions` item is required; their combined content is limited to 4,000 characters. `additions` accepts up to eight strings. Every schema leaf has exactly one matching description path, with no extra or duplicate paths. `lang` is optional and accepts `en` or `zh`. The request body is limited to 16 KiB, and successful responses include `cache-control: no-store`.
 
-The endpoint is available only when a real vision provider and its credentials are configured. It uses the same demo allowance as video analysis: invalid input is rejected before allowance is consumed. If the first model response is malformed or fails the JSON shape/path checks, Koma requests one complete repair response with stricter instructions. It returns `502` if that repair is still invalid; provider request failures are not retried.
+The endpoint is available when a real vision provider is configured on the server, or when the request includes a browser-held `byok` object with the user's key. User keys are used in memory for that request only and are not stored or logged. It uses the same demo allowance as video analysis: invalid input is rejected before allowance is consumed. If the first model response is malformed or fails the JSON shape/path checks, Koma requests one complete repair response with stricter instructions. It returns `502` if that repair is still invalid; provider request failures are not retried.
 
 Errors are `400` for invalid input, `401` when the account session is missing, `403` when a request guard or the optional administrator requirement fails, `413` for an oversized body, `429` when the demo allowance is exhausted, `502` when the provider request fails or the repaired response is invalid, and `503` when the vision provider is unavailable or not configured.
 
@@ -87,9 +87,12 @@ curl -X POST http://localhost:3000/api/analyze/url \
         { "name": "string", "price": 0, "atMs": 0 }
       ]
     },
-    "artifactFormats": ["json", "csv"]
+    "artifactFormats": ["json", "csv"],
+    "byok": { "apiKey": "YOUR_KEY", "provider": "openai" }
   }'
 ```
+
+`byok` is optional. When present, Koma uses that key in memory for this request only. The key is not stored on the server or written to logs.
 
 A valid submission responds with `202`. This accepts the input for processing; it does not guarantee that the remote file is accessible. Downloading, response/file-type checks, size/duration limits, and local video inspection run asynchronously; failures are reported on the job before AI analysis. Redirect targets must also be direct MP4 URLs. The ID also forms the private replay route `/jobs/JOB_ID`:
 
@@ -109,6 +112,7 @@ curl -X POST 'http://localhost:3000/api/analyze/upload?lang=en' \
   -F 'instruction=Extract every product, price, and first appearance time' \
   -F 'outputSchema={"products":[{"name":"string","price":0,"atMs":0}]}' \
   -F 'artifactFormats=["json","csv"]' \
+  -F 'byok={"apiKey":"YOUR_KEY","provider":"openai"}' \
   -F 'video=@demo.mp4'
 ```
 
@@ -154,6 +158,7 @@ Personal history follows the GitHub account across browsers. All routes below re
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `GET` | `/api/my/providers` | Read the site default providers, presets, and model lists. User API keys are not stored or returned |
 | `GET` | `/api/my/jobs` | Read the account's latest 200 jobs, with summary, duration, status, and `retryable` |
 | `GET` | `/api/my/jobs/legacy` | List unclaimed jobs proven by this browser's existing `koma_viewer` cookie |
 | `POST` | `/api/my/jobs/claim` | Explicitly transfer those browser-owned jobs into the signed-in account; returns `{ claimed }` |
@@ -162,7 +167,7 @@ Personal history follows the GitHub account across browsers. All routes below re
 
 Claiming adds account ownership and restricts future replay and origin-object access. It does not recall previously downloaded files or cached public responses. It never assigns jobs from another browser or overrides an existing account owner. No valid legacy cookie means an empty list and zero claimed jobs; clearing that cookie cannot be undone by supplying a job ID. Claiming can return `503` if private object permissions cannot be applied, without assigning the jobs to the account.
 
-Retry is available only for a failed job with a valid direct MP4 source URL or retained video. A legacy platform URL alone is not retryable; already retained video from an older job can still be reused. It copies the original language and analysis request, uses the currently configured providers, and keeps the original failed job. Retained media is preferred over downloading the URL again. A running/completed job, absent source, or unreadable retained video returns `409`; another account's job returns `404`. The normal analysis access checks and per-IP demo allowance also apply to retries. A saved URL may still expire or fail at the source site during the new analysis.
+Retry is available only for a failed job with a valid direct MP4 source URL or retained video. A legacy platform URL alone is not retryable; already retained video from an older job can still be reused. It copies the original language and analysis request, uses the site default providers unless the request includes a browser-held `byok` object, and keeps the original failed job. Retained media is preferred over downloading the URL again. A running/completed job, absent source, or unreadable retained video returns `409`; another account's job returns `404`. The normal analysis access checks and per-IP demo allowance also apply to retries. A saved URL may still expire or fail at the source site during the new analysis.
 
 `DELETE /api/jobs/:id` returns `405`; use the account or administration delete route instead. Deleting a job removes both its persistent record and storage prefix. There is no API for making a new account-owned job public.
 

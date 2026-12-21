@@ -3,7 +3,7 @@ import { Icon } from "../../shared/Icon.js";
 import { publicPath } from "../../shared/public-site.js";
 import type { GithubSession } from "./github-session.js";
 
-export function AccountMenu({ language, session, loading, unavailable, disabled, signingOut, onLibrary, onNew, onHelp, onSignOut, onRefresh }: {
+export function AccountMenu({ language, session, loading, unavailable, disabled, signingOut, onLibrary, onNew, onModels, onHelp, onSignOut, onRefresh }: {
   language: "zh" | "en";
   session: GithubSession | null;
   loading: boolean;
@@ -12,6 +12,7 @@ export function AccountMenu({ language, session, loading, unavailable, disabled,
   signingOut: boolean;
   onLibrary: () => void;
   onNew: () => void;
+  onModels: () => void;
   onHelp: () => void;
   onSignOut: () => Promise<void>;
   onRefresh: () => void;
@@ -77,6 +78,7 @@ export function AccountMenu({ language, session, loading, unavailable, disabled,
       <div className="account-summary"><strong>{name}</strong>{identity?.login && <span>@{identity.login}</span>}</div>
       <button type="button" onClick={() => navigate(onLibrary)}><Icon name="library" size={17} /><span>{zh ? "我的视频与记录" : "My videos & history"}</span></button>
       <button type="button" onClick={() => navigate(onNew)}><Icon name="plus" size={17} /><span>{zh ? "新建分析" : "New analysis"}</span></button>
+      <button type="button" onClick={() => navigate(onModels)}><Icon name="settings" size={17} /><span>{zh ? "我的模型" : "My models"}</span></button>
       <button type="button" onClick={() => { setOpen(false); trigger.current?.focus(); onHelp(); }}><Icon name="info" size={17} /><span>{zh ? "使用帮助" : "Help"}</span></button>
       <div className="account-divider" />
       <button type="button" disabled={signingOut} onClick={() => { setOpen(false); void onSignOut(); }}><Icon name="sign-out" size={17} /><span>{signingOut ? (zh ? "正在退出…" : "Signing out…") : (zh ? "退出登录" : "Sign out")}</span></button>

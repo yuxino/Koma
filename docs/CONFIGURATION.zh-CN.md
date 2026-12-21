@@ -47,6 +47,9 @@ Koma 使用一次性、绑定发起浏览器的 OAuth state 和 PKCE S256。自�
 | 视觉 | `gemini` | `gemini-3.5-flash-lite` | `GEMINI_API_KEY` |
 | 视觉 | `openrouter` | `openrouter/free` | `OPENROUTER_API_KEY` |
 | 视觉 | `groq` | `qwen/qwen3.8-27b` | `GROQ_API_KEY` |
+| 视觉 | `anthropic` | `claude-sonnet-5-5` | `ANTHROPIC_API_KEY` |
+| 视觉 | `deepseek` | `deepseek-flash` | `DEEPSEEK_API_KEY` |
+| 视觉 | `xai` | `grok-4.7` | `XAI_API_KEY` |
 | 视觉 | `openai-compatible` | 自定义 | `VISION_API_KEY` |
 
 所有预设都能通过 `ASR_MODEL`、`VISION_MODEL`、`ASR_BASE_URL` 和 `VISION_BASE_URL` 覆盖。模型下线或厂商改名时不需要改代码。
@@ -58,6 +61,7 @@ Koma 会按当前 Provider 和模型调整 Chat Completions 参数：
 - Gemini 3 及之后的模型会省略已弃用的 `temperature`。
 - DashScope 混合思考 Qwen 模型会发送 `enable_thinking: false`，避免结构化提取被思维链占满输出上限。
 - Groq、OpenRouter 和通用 OpenAI 兼容服务继续使用 `max_tokens` 与 `temperature`。
+- Anthropic 请求会省略 `temperature`，并提高输出上限以容纳思考过程。DeepSeek 请求会关闭思考，避免挤占 JSON 结果。xAI Grok 4 请求会省略 `temperature`。
 
 OpenAI 听写预设仍使用 `whisper-1`，因为 Koma 需要 `verbose_json` 分段时间戳。OpenAI 已宣布该模型于 2027 年 2 月 26 日下线；在出现兼容时间戳的替代模型前请继续使用它，或把 `ASR_PROVIDER` 换成 Groq / DashScope。
 
@@ -148,7 +152,7 @@ VISION_MODEL=vision-model
 | `ASR_API_KEY` | Provider 对应 Key | 自定义或覆盖预设的听写 Key |
 | `ASR_BASE_URL` | Provider 预设 | 自定义或覆盖听写 API 地址 |
 | `ASR_MODEL` | Provider 预设 | 听写模型 |
-| `VISION_PROVIDER` | `mock`（无 Key 时） | `mock`、`dashscope`、`openai`、`gemini`、`openrouter`、`groq` 或 `openai-compatible` |
+| `VISION_PROVIDER` | `mock`（无 Key 时） | `mock`、`dashscope`、`openai`、`gemini`、`openrouter`、`groq`、`anthropic`、`deepseek`、`xai` 或 `openai-compatible` |
 | `VISION_API_KEY` | Provider 对应 Key | 自定义或覆盖预设的视觉 Key |
 | `VISION_BASE_URL` | Provider 预设 | 自定义或覆盖视觉 API 地址 |
 | `VISION_MODEL` | Provider 预设 | 视觉语言模型 |
@@ -169,6 +173,12 @@ VISION_MODEL=vision-model
 | `TRUST_PROXY` | `false` | 是否信任反向代理提供的来源 IP |
 
 旧版 `ANALYSIS_PROVIDER=openai-compatible` 仍可使用，但新配置应改用 `VISION_PROVIDER`。
+
+## 用户自带模型
+
+登录用户可以在「我的模型」里粘贴自己的 API Key。常见服务商会按 Key 前缀自动识别（`sk-ant-`、`AIza`、`sk-or-`、`xai-`、`gsk_`、`sk-proj-`）。普通的 `sk-` Key 需要用户在 OpenAI、DeepSeek 和通义千问之间选择。标准服务商使用内置 Base URL 和默认模型；只有自定义 OpenAI 兼容接口才需要填写 Base URL。
+
+如果这个 Key 也能听写，Koma 会同时用于 ASR。只能做视觉的服务商会继续使用站点默认听写。Key 只保存在浏览器（`localStorage`），仅在分析、生成 JSON 或重试时随这次请求发送。服务器只在内存中用它调用当次模型，用完即丢弃，不会写入数据库、磁盘、任务记录或日志。用户自定义 Base URL 必须是公网 `https` 地址。浏览器没有保存 Key 时，分析继续使用服务器默认模型。源码：https://github.com/yuxino/Koma
 
 ## 管理平台与数据库
 

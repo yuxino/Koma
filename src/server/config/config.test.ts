@@ -25,6 +25,9 @@ describe("provider resolution", () => {
     expect(visionProviderPresets.gemini).toMatchObject({ model: "gemini-3.5-flash-lite", keyEnv: "GEMINI_API_KEY" });
     expect(visionProviderPresets.groq).toMatchObject({ model: "qwen/qwen3.8-27b", keyEnv: "GROQ_API_KEY" });
     expect(visionProviderPresets.openrouter).toMatchObject({ model: "openrouter/free", keyEnv: "OPENROUTER_API_KEY" });
+    expect(visionProviderPresets.anthropic).toMatchObject({ model: "claude-sonnet-5-5", keyEnv: "ANTHROPIC_API_KEY" });
+    expect(visionProviderPresets.deepseek).toMatchObject({ model: "deepseek-flash", baseUrl: "https://api.deepseek.com" });
+    expect(visionProviderPresets.xai).toMatchObject({ model: "grok-4.7", baseUrl: "https://api.x.ai/v1" });
     expect(visionProviderPresets.gemini.baseUrl).toContain("generativelanguage.googleapis.com");
   });
 

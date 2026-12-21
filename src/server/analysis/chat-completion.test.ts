@@ -235,6 +235,44 @@ describe("buildChatCompletionBody", () => {
     });
   });
 
+  it("omits temperature for Claude and raises the output budget for thinking", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "anthropic",
+        apiKey: "secret",
+        baseUrl: "https://api.anthropic.com/v1",
+        model: "claude-sonnet-5-5"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "claude-sonnet-5-5",
+      max_tokens: 8000,
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
+  it("disables DeepSeek thinking for structured vision output", () => {
+    expect(buildChatCompletionBody({
+      provider: {
+        provider: "deepseek",
+        apiKey: "secret",
+        baseUrl: "https://api.deepseek.com",
+        model: "deepseek-flash"
+      },
+      userContent: "hello",
+      temperature: 0.2,
+      maxTokens: 2000
+    })).toEqual({
+      model: "deepseek-flash",
+      temperature: 0.2,
+      max_tokens: 2000,
+      thinking: { type: "disabled" },
+      messages: [{ role: "user", content: "hello" }]
+    });
+  });
+
   it("keeps Groq chat parameters compatible with max_tokens and temperature", () => {
     expect(buildChatCompletionBody({
       provider: {
