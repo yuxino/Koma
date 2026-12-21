@@ -16,8 +16,12 @@ const descriptions = {
 };
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
+export function publicPageTitle(language: PublicLanguage): string {
+  return language === "zh" ? "Koma — AI 视频总结、字幕提取与关键帧分析" : "Koma — AI Video Summaries, Transcription & Key Frames";
+}
+
 export function pageMetadata(language: PublicLanguage, indexable = true): string {
-  const title = language === "zh" ? "Koma — AI 视频总结、字幕提取与关键帧分析" : "Koma — AI Video Summaries, Transcription & Key Frames";
+  const title = publicPageTitle(language);
   const base = `<title data-koma-seo>${escapeHtml(title)}</title>`;
   if (!indexable) return `${base}\n<meta data-koma-seo name="robots" content="noindex, nofollow, noarchive" />`;
   const url = PUBLIC_ORIGIN + publicPath(language);
