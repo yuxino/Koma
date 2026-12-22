@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { createServer } from "vite";
-import { pageMetadata, publicPath, PUBLIC_ORIGIN, type PublicLanguage } from "../src/client/shared/public-site.js";
+import { llmsFullTxt, llmsTxt, pageMetadata, PUBLIC_ORIGIN, sitemapXml, type PublicLanguage, type PublicPage } from "../src/client/shared/public-site.js";
 
 const template = await readFile("dist/index.html", "utf8");
 const manifest = JSON.parse(await readFile("dist/.vite/manifest.json", "utf8"));
@@ -18,27 +18,40 @@ if (!styles.size) throw new Error("Public prerender requires the analyzer styles
 const base = template.replace(/\s*<(?:title|meta)\b[^>]*data-koma-seo[^>]*>(?:[^<]*<\/title>)?/g, "");
 await writeFile("dist/app.html", base.replace("</head>", `${pageMetadata("en", false)}\n</head>`));
 
+const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; marker: string }> = [
+  { language: "en", page: "home", file: "dist/index.html", marker: 'id="welcome-title"' },
+  { language: "zh", page: "home", file: "dist/zh/index.html", marker: 'id="welcome-title"' },
+  { language: "en", page: "guide", file: "dist/guide/index.html", marker: "How to use Koma" },
+  { language: "zh", page: "guide", file: "dist/zh/guide/index.html", marker: "如何使用 Koma" }
+];
+
 // Render the same component and initial public state used by browser hydration.
 // No session, account, job, transcript, or runtime provider data enters this build.
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 try {
   const { default: App } = await server.ssrLoadModule("/src/client/features/analyzer/App.tsx");
-  for (const language of ["en", "zh"] as PublicLanguage[]) {
-    const markup = renderToString(createElement(App, { initialLanguage: language }));
-    if (!markup.includes('id="welcome-title"')) throw new Error("Public product content was not rendered.");
+  const { default: GuidePage } = await server.ssrLoadModule("/src/client/features/analyzer/GuidePage.tsx");
+  for (const entry of pages) {
+    const markup = entry.page === "home"
+      ? renderToString(createElement(App, { initialLanguage: entry.language }))
+      : renderToString(createElement(GuidePage, { language: entry.language }));
+    if (!markup.includes(entry.marker)) throw new Error(`Public product content was not rendered for ${entry.file}.`);
     const stylesheetLinks = [...styles].filter(css => !base.includes(`/${css}`)).map(css => `<link rel="stylesheet" href="/${css}" />`).join("\n");
-    const html = base.replace('<html lang="en">', `<html lang="${language === "zh" ? "zh-CN" : "en"}">`)
-      .replace("</head>", `${pageMetadata(language)}\n${stylesheetLinks}\n</head>`)
-      .replace('<div id="root"></div>', `<div id="root" data-prerendered="true">${markup}</div>`);
-    const directory = language === "zh" ? "dist/zh" : "dist";
+    let html = base.replace('<html lang="en">', `<html lang="${entry.language === "zh" ? "zh-CN" : "en"}">`)
+      .replace("</head>", `${pageMetadata(entry.language, true, entry.page)}\n${stylesheetLinks}\n</head>`)
+      .replace('<div id="root"></div>', `<div id="root"${entry.page === "home" ? ' data-prerendered="true"' : ""}>${markup}</div>`);
+    // Guide pages stay static HTML so a later App hydration cannot replace the article.
+    if (entry.page === "guide") html = html.replace(/\s*<script type="module"[^>]*><\/script>/, "");
+    const directory = entry.file.slice(0, entry.file.lastIndexOf("/"));
     await mkdir(directory, { recursive: true });
-    await writeFile(`${directory}/index.html`, html);
+    await writeFile(entry.file, html);
   }
 } finally { await server.close(); }
 
 // Let crawlers read noindex responses on non-public routes. Access control,
 // rather than robots.txt, protects account data and generated media.
 await writeFile("dist/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${PUBLIC_ORIGIN}/sitemap.xml\n`);
-const urls = (["en", "zh"] as PublicLanguage[]).map(language => `<url><loc>${PUBLIC_ORIGIN}${publicPath(language)}</loc></url>`).join("\n");
-await writeFile("dist/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+await writeFile("dist/sitemap.xml", sitemapXml());
+await writeFile("dist/llms.txt", llmsTxt());
+await writeFile("dist/llms-full.txt", llmsFullTxt());
 console.log("Prerendered the English and Chinese public pages; private routes use an unindexed application shell.");
