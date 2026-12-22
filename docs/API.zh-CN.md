@@ -152,7 +152,7 @@ curl -b cookies.txt http://localhost:3000/api/jobs/JOB_ID/extraction
 
 携带有权限的会话访问 `downloadUrl`，即可下载持久化文件；视频和关键帧使用相同权限校验。OSS 响应会跳转到短期签名地址；拿到该地址的人在到期前仍可使用它。当前只生成文本类产物，不接受模型返回的 base64 或二进制文件。
 
-浏览器还可直接从已保存的结果导出 Markdown 笔记以及 SRT / WebVTT 字幕。`POST /api/jobs/:id/subtitles` 会根据已保存的 ASR 字幕生成带时间轴的字幕；当 `targetLanguage` 与识别出的源语言不同时，使用站点视觉模型或可选的浏览器端 `byok` 翻译这些字幕。请求需要任务访问权限和 `X-Koma-Client: 1`。`targetLanguage` 支持 `original`、`zh-CN`、`zh-TW`、`en`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`、`it`、`vi`、`th`、`id` 和 `ar`。没有人声的视频返回空字幕列表。浏览器中的 Key 只在该次请求的内存中使用，不会写入服务器或日志。这与模型生成的 `result.artifacts` 是两种独立的导出方式。
+浏览器还可直接从已保存的结果导出 Markdown 笔记以及 SRT / WebVTT 字幕。`POST /api/jobs/:id/subtitles` 会根据已保存的 ASR 字幕生成带时间轴的字幕；当 `targetLanguage` 与识别出的源语言不同时，使用站点视觉模型或可选的浏览器端 `byok` 翻译这些字幕。请求需要任务访问权限和 `X-Koma-Client: 1`。`targetLanguage` 支持 `original`、`zh-CN`、`zh-TW`、`en`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`、`it`、`vi`、`th`、`id` 和 `ar`。没有人声的视频返回空字幕列表。浏览器中的 Key 只在该次请求的内存中使用，不会写入服务器或日志。这与模型生成的 `result.artifacts` 是两种独立的导出方式。独立管理后台（例如 `koma-admin.yuxino.cn`）应改用 `POST /api/admin/jobs/:id/subtitles`；该接口使用管理员会话和 `x-koma-admin: 1`，始终走服务器配置的 Provider，并返回相同的字幕结构。
 
 ## 我的任务
 
@@ -189,6 +189,7 @@ curl -b cookies.txt http://localhost:3000/api/jobs/JOB_ID/extraction
 | `GET` | `/api/admin/jobs` | 读取最多 200 个永久任务，包含所属账号、时长和管理员视频地址 |
 | `GET` | `/api/admin/jobs/:id` | 读取完整任务要求、Provider 快照、结果、所属账号和媒体信息 |
 | `GET` | `/api/admin/jobs/:id/video` | 仅向管理员流式返回任务视频；本地文件支持 Range 分段请求。`/admin` 任务列表会用这个地址直接内联播放 |
+| `POST` | `/api/admin/jobs/:id/subtitles` | 为管理员重建或翻译带时间轴的字幕；使用站点视觉模型，响应 JSON 与 `POST /api/jobs/:id/subtitles` 相同。需要有效管理员会话和 `x-koma-admin: 1`。浏览器 `byok` 会被忽略 |
 | `DELETE` | `/api/admin/jobs/:id` | 停止任务并永久删除数据库记录及整个存储目录 |
 
 设置接口永远不会返回 API Key 明文；只会返回 `keyConfigured` 和类似 `••••1234` 的 `keyHint`。
