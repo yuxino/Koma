@@ -25,7 +25,7 @@ import { AccountMenu } from "./AccountMenu.js";
 import { UserProviders } from "./UserProviders.js";
 import { byokRequestPayload, byokVisionConfigured, loadByokConfig } from "./byok-config.js";
 import { GithubStarLink } from "./GithubStarLink.js";
-import { pageMetadata, publicLanguage, publicPageTitle, publicPath } from "../../shared/public-site.js";
+import { isApplicationPath, pageMetadata, preferredLanguage, publicLanguage, publicPageTitle, publicPath } from "../../shared/public-site.js";
 import { deriveTabActivity, startForegroundPolling } from "../../shared/tab-status.js";
 import { useTabExecutionStatus } from "../../shared/use-tab-status.js";
 import { Icon } from "../../shared/Icon.js";
@@ -108,7 +108,7 @@ const copy = {
     cancelSettings: "Cancel",
     presetsLabel: "What should this video become?",
     presetsHint: "Describe the result in plain language. Koma can turn it into editable JSON.",
-    analysisRequirement: "Tell Koma what you need",
+    analysisRequirement: "Tell Koma what you need (optional)",
     instructionPlaceholder: "For example: List every product, its price, supporting quote, and first appearance time.",
     quickSuggestions: "Quick additions · see what each one adds",
     buildJson: "Generate field structure",
@@ -157,9 +157,19 @@ const copy = {
     missingFile: "Choose a video first.",
     missingUrl: "Paste a direct MP4 URL first.",
     startFailed: "Could not start the analysis.",
-    jobMissing: "This analysis could not be found.",
-    analyzingRemote: "ANALYZING · REMOTE VIDEO",
-    analyzingLocal: "ANALYZING · LOCAL VIDEO",
+    jobMissingTitle: "This analysis could not be found.",
+    jobMissing: "It may have been deleted, or it belongs to another account.",
+    jobPrivate: "This analysis is private or no longer available. Sign in with the GitHub account that owns it.",
+    pageMissing: "This page could not be found.",
+    pageMissingText: "The address may be mistyped, or the page may have moved. You can return home and start a new analysis.",
+    pageMissingHome: "Back to Koma",
+    openingJob: "Opening this analysis…",
+    analyzingRemote: "Analyzing · remote video",
+    analyzingLocal: "Analyzing · local video",
+    failedRemote: "Incomplete · remote video",
+    failedLocal: "Incomplete · local video",
+    requestOptional: "Optional",
+    mockBanner: "This site is running in demo mode. Summaries and subtitles are sample output until a real speech and vision model is configured.",
     progressTitle: "Analyzing video",
     progressText: "Processing speech and key frames. When the analysis is ready, click a result to jump to the matching moment.",
     processing: "Processing",
@@ -219,12 +229,12 @@ const copy = {
     remaining: "Saved in your workspace · private account access",
     close: "Close",
     aboutTitle: "How to use Koma",
-    aboutText: "From a plain-language request to a replayable analysis and structured JSON.",
+    aboutText: "Sign in, add a video, and review a summary you can check against the source.",
     aboutSteps: [
-      { title: "1 · Describe the result", text: "Upload a local video or paste a direct MP4 URL, then describe what you need. Quick additions can be combined, and AI can turn the full request into editable JSON." },
-      { title: "2 · Review the result", text: "Koma combines audio and key frames into a summary, chapters, tags, subtitles, and structured data. Click any timestamp, subtitle, chapter, tag, or key frame to return to that moment. AI output can be inaccurate; check it against the source." },
-      { title: "3 · Open My videos", text: "Your library belongs to your GitHub account. Search titles and summaries, reopen a running analysis, retry failed jobs when their source is available, or delete your own files." },
-      { title: "4 · Private records", text: "New videos require owner or administrator access; copied replay links require an authorized account. Older unclaimed replay links keep their previous access. Issued download links remain usable until expiry." }
+      { title: "1 · Sign in and add a video", text: "Sign in with GitHub, then upload a local video or paste a direct MP4 URL. Platform pages and share links are not supported. Uploads default to 500 MB and 15 minutes." },
+      { title: "2 · Describe the result if you want", text: "The analysis request is optional. Leave it empty for a general summary, or describe the fields you need. Quick additions can be combined, and AI can turn the request into editable JSON." },
+      { title: "3 · Review and export", text: "Koma combines audio and key frames into a summary, chapters, tags, subtitles, and structured data. Click any timestamp, subtitle, chapter, tag, or key frame to return to that moment. Export Markdown, SRT, or JSON when you are done. AI output can be inaccurate; check it against the source." },
+      { title: "4 · Keep your library and models", text: "Your library belongs to your GitHub account. You can paste your own model API key under My models; the key stays in this browser and is not written to server logs. Retry a failed job when the original video is still available." }
     ],
     aboutMuted: "Sign in with GitHub to recover your library on another device. If this browser has older anonymous jobs, review and claim them in the library. Templates stay in this browser, separately for each account. Previously downloaded or cached public copies cannot be recalled.",
     gotIt: "Got it",
@@ -288,7 +298,7 @@ const copy = {
     cancelSettings: "取消",
     presetsLabel: "你想得到什么？",
     presetsHint: "直接说结果要包含什么，Koma 可以先帮你整理成可编辑的 JSON。",
-    analysisRequirement: "告诉 Koma 你想要什么",
+    analysisRequirement: "告诉 Koma 你想要什么（可选）",
     instructionPlaceholder: "例如：列出所有商品、价格、相关原话，以及第一次出现的时间。",
     quickSuggestions: "快速补充 · 看清每项会增加什么",
     buildJson: "生成字段结构",
@@ -334,12 +344,22 @@ const copy = {
     retry: "重试",
     uploading: "正在上传",
     uploadProgress: "正在上传视频",
-    missingFile: "先放入一个小视频",
+    missingFile: "请先选择一个视频",
     missingUrl: "先粘贴一个 MP4 视频直链",
     startFailed: "没有成功开始分析",
-    jobMissing: "找不到这次分析",
-    analyzingRemote: "ANALYZING · REMOTE VIDEO",
-    analyzingLocal: "ANALYZING · LOCAL VIDEO",
+    jobMissingTitle: "找不到这次分析",
+    jobMissing: "它可能已删除，或属于另一个账号。",
+    jobPrivate: "这次分析是私人记录，或已经不可用。请使用拥有它的 GitHub 账号登录。",
+    pageMissing: "没有找到这个页面",
+    pageMissingText: "地址可能写错了，或页面已经移动。你可以回到首页，开始一次新的分析。",
+    pageMissingHome: "回到 Koma",
+    openingJob: "正在打开这次分析…",
+    analyzingRemote: "正在分析 · 远程视频",
+    analyzingLocal: "正在分析 · 本地视频",
+    failedRemote: "未完成 · 远程视频",
+    failedLocal: "未完成 · 本地视频",
+    requestOptional: "可选",
+    mockBanner: "当前站点处于演示模式。在配置真实的语音和视觉模型之前，摘要和字幕只是示例结果。",
     progressTitle: "正在分析视频",
     progressText: "正在处理语音和关键帧。完成后可点击结果，回到原片对应时刻。",
     processing: "处理中",
@@ -399,12 +419,12 @@ const copy = {
     remaining: "保存在个人工作区 · 登录本人账号后可见",
     close: "关闭",
     aboutTitle: "如何使用 Koma",
-    aboutText: "用一句话描述要求，得到可回看、可定位的分析结果和结构化 JSON。",
+    aboutText: "登录后放入视频，得到可以对照原片核对的摘要。",
     aboutSteps: [
-      { title: "1 · 说清楚想要什么", text: "上传本地视频或粘贴 MP4 视频直链，再直接描述结果要包含什么。快速补充可以同时选择，也可以让 AI 先整理成可编辑的 JSON。" },
-      { title: "2 · 查看分析结果", text: "Koma 会结合声音和关键帧生成总结、章节、标签、字幕与结构化数据。点击时间、字幕、章节、标签或关键帧，都能跳回视频对应位置。AI 输出可能有误，请对照原片核实。" },
-      { title: "3 · 回到自己的资料库", text: "资料库跟随你的 GitHub 账号。可以搜索标题和摘要、重新打开任务、在来源可用时重试失败的分析，也可以删除自己的视频和文件。" },
-      { title: "4 · 私人记录", text: "新视频需要本人或管理员权限，复制的回看链接也需要登录有权限的账号。未认领的旧版回看链接保留原有访问方式。已签发的下载链接在到期前仍可使用。" }
+      { title: "1 · 登录并放入视频", text: "使用 GitHub 登录，然后上传本地视频或粘贴 MP4 直链。不支持平台页面或分享链接。上传默认不超过 500 MB、15 分钟。" },
+      { title: "2 · 需要时再写分析要求", text: "分析要求是可选的。留空会生成通用摘要；也可以直接描述你要的字段。快速补充可以同时选择，也可以让 AI 先整理成可编辑的 JSON。" },
+      { title: "3 · 查看并导出结果", text: "Koma 会结合声音和关键帧生成总结、章节、标签、字幕与结构化数据。点击时间、字幕、章节、标签或关键帧，都能跳回视频对应位置。完成后可导出 Markdown、SRT 或 JSON。AI 输出可能有误，请对照原片核实。" },
+      { title: "4 · 资料库与自己的模型", text: "资料库跟随你的 GitHub 账号。你可以在「我的模型」里粘贴自己的 API Key；Key 只保存在这个浏览器，不会写入服务器日志。原视频还在时，失败的任务可以直接重试。" }
     ],
     aboutMuted: "换个浏览器登录同一 GitHub 账号，就能继续查看资料库。如果当前浏览器有旧匿名任务，可以在资料库中查看并认领。分析模板按账号保存在当前浏览器；此前已下载或缓存的文件副本无法收回。",
     gotIt: "知道了",
@@ -422,7 +442,7 @@ interface Artifact { id: string; name: string; format: ArtifactFormat; mimeType:
 interface AnalysisResult { title: string; durationMs: number; summary: string; tags: Tag[]; chapters: Chapter[]; transcript: TranscriptLine[]; hasSubtitles?: boolean; frames: Frame[]; videoUrl: string; extractedData?: unknown; artifacts?: Artifact[]; }
 interface Job { id: string; source: "upload" | "url"; title: string; createdAt: number; updatedAt: number; completedAt?: number | null; status: "queued" | "processing" | "done" | "failed"; progress: JobProgress; analysisSpec?: { instruction?: string; outputSchema?: unknown; artifactFormats?: ArtifactFormat[] }; result: AnalysisResult | null; error: string | null; owned?: boolean; visibility?: "private" | "legacy-link"; retryable?: boolean; }
 
-interface ServiceInfo { limits?: { maxUploadBytes?: number; maxDurationSeconds?: number }; configured?: { vision?: boolean; analysis?: boolean }; }
+interface ServiceInfo { limits?: { maxUploadBytes?: number; maxDurationSeconds?: number }; configured?: { vision?: boolean; analysis?: boolean }; mock?: { asr?: boolean; vision?: boolean; analysis?: boolean }; }
 interface AnalysisSuggestion { id: AnalysisSuggestionId; label: string; description: string; instruction: string; }
 
 function analysisSuggestions(language: Language): AnalysisSuggestion[] {
@@ -526,6 +546,36 @@ function Glyph({ name, size = 18 }: { name: GlyphName; size?: number }) {
   return <svg className="glyph" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
 }
 
+function revealFormError(field: HTMLElement | null) {
+  const headerBottom = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+  const error = document.getElementById("analysis-form-error");
+  const boxes = [field, error].filter((element): element is HTMLElement => Boolean(element)).map(element => element.getBoundingClientRect());
+  if (!boxes.length) return;
+  const top = headerBottom + 8;
+  const bottom = window.innerHeight - 8;
+  const visibleTop = Math.min(...boxes.map(box => box.top));
+  const visibleBottom = Math.max(...boxes.map(box => box.bottom));
+  const intro = document.querySelector(".compose-intro p")?.getBoundingClientRect();
+  const fieldAndErrorVisible = visibleTop >= top && visibleBottom <= bottom;
+  const introFullyVisible = !intro || (intro.top >= top && intro.bottom <= bottom);
+  if (fieldAndErrorVisible && introFullyVisible) return;
+  if (intro && visibleBottom - intro.top <= bottom - top) {
+    window.scrollBy({ top: intro.top - top, behavior: "smooth" });
+    return;
+  }
+  if (fieldAndErrorVisible) return;
+  let delta = visibleTop < top ? visibleTop - top : visibleBottom - bottom;
+  if (intro) {
+    const introTop = intro.top - delta;
+    const introBottom = intro.bottom - delta;
+    if (introTop < headerBottom && introBottom > headerBottom) {
+      const hideIntro = intro.bottom - headerBottom;
+      if (visibleTop - hideIntro >= top && visibleBottom - hideIntro <= bottom) delta = hideIntro;
+    }
+  }
+  if (delta !== 0) window.scrollBy({ top: delta, behavior: "smooth" });
+}
+
 function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
   return onClick
     ? <button type="button" className="brand-lockup brand-button" onClick={onClick} aria-label={label}><CompanionPortrait className="brand-icon" /><span className="brand-text"><strong>Koma</strong></span></button>
@@ -533,21 +583,33 @@ function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
 }
 
 function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
-  const [language, setLanguage] = useState<Language>(() => initialLanguage ?? (typeof window === "undefined" ? "en" : publicLanguage(window.location.pathname) ?? (window.localStorage.getItem("koma-language") === "zh" ? "zh" : "en")));
-  const isPublicEntry = typeof window === "undefined" || publicLanguage(window.location.pathname) !== undefined;
+  const [language, setLanguage] = useState<Language>(() => initialLanguage ?? (typeof window === "undefined" ? "en" : preferredLanguage(window.location.pathname, window.localStorage.getItem("koma-language"), window.navigator.language)));
+  const [pathname, setPathname] = useState(() => {
+    if (typeof window === "undefined") return "/";
+    const localizedJob = window.location.pathname.match(/^\/zh\/jobs\/([a-f0-9-]{20,64})\/?$/i);
+    if (localizedJob) {
+      window.history.replaceState({}, "", `/jobs/${localizedJob[1]}`);
+      return `/jobs/${localizedJob[1]}`;
+    }
+    return window.location.pathname;
+  });
+  const isPublicEntry = typeof window === "undefined" || publicLanguage(pathname) !== undefined;
+  const unknownPage = typeof window !== "undefined" && !isApplicationPath(pathname);
+  const jobRoute = /^\/jobs\/[a-f0-9-]{20,64}\/?$/i.test(pathname);
   const t = copy[language];
   const auth = useGithubSession();
   const authenticated = Boolean(auth.session?.authenticated);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [initialAnalysisConfig] = useState(() => loadAnalysisConfig({ getItem: () => null, setItem: () => undefined }));
-  const [mode, setMode] = useState<"upload" | "url">("url");
+  const [mode, setMode] = useState<"upload" | "url">("upload");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [sourceIssue, setSourceIssue] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showProviders, setShowProviders] = useState(false);
@@ -591,9 +653,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const jobPollAbortRef = useRef<AbortController | null>(null);
   const jobNavigationRevisionRef = useRef(0);
   const languageRef = useRef(language);
-  const routeErrorCopyRef = useRef({ jobMissing: t.jobMissing, startFailed: t.startFailed });
+  const routeErrorCopyRef = useRef({ jobMissing: t.jobMissing, jobPrivate: t.jobPrivate, startFailed: t.startFailed });
   languageRef.current = language;
-  routeErrorCopyRef.current = { jobMissing: t.jobMissing, startFailed: t.startFailed };
+  routeErrorCopyRef.current = { jobMissing: t.jobMissing, jobPrivate: t.jobPrivate, startFailed: t.startFailed };
   const hasResult = job?.status === "done" && job.result;
   const progress = job?.progress?.percent ?? 0;
   const tabActivity = deriveTabActivity({
@@ -614,7 +676,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const maxMinutes = Math.max(1, Math.round((serviceInfo?.limits?.maxDurationSeconds || 15 * 60) / 60));
   const maxMegabytes = Math.max(1, Math.round((serviceInfo?.limits?.maxUploadBytes || 500 * 1024 * 1024) / 1024 / 1024));
   const fileHint = language === "zh" ? `MP4、MOV、WebM · 最长 ${maxMinutes} 分钟 / ${maxMegabytes} MB` : `MP4, MOV, WebM · up to ${maxMinutes} min / ${maxMegabytes} MB`;
-  const sourceError = error === t.missingFile || error === t.missingUrl;
+  const demoMode = Boolean(serviceInfo?.mock?.asr || serviceInfo?.mock?.vision || serviceInfo?.mock?.analysis);
+  const sourceError = sourceIssue && Boolean(error);
   const composedInstruction = effectiveAnalysisInstruction(instruction, suggestionIds, language);
   const suggestionInstructionLength = effectiveAnalysisInstruction("", suggestionIds, language).length;
   const instructionLimit = Math.max(0, MAX_ANALYSIS_INSTRUCTION_CHARS - suggestionInstructionLength - (suggestionInstructionLength ? 2 : 0));
@@ -644,8 +707,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     window.localStorage.setItem("koma-language", language);
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-koma-seo]").forEach((element) => element.remove());
-    document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !authenticated && !job && !showHistory));
-  }, [language, isPublicEntry, authenticated, job?.id, showHistory]);
+    document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !authenticated && !job && !showHistory && !unknownPage));
+  }, [language, isPublicEntry, authenticated, job?.id, showHistory, unknownPage]);
 
   useEffect(() => {
     if (authenticated && accountId === configAccountId) updateAnalysisDraft(accountStorage, currentAnalysisDraft);
@@ -695,8 +758,14 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   useEffect(() => {
     if (auth.loading) return;
     const syncJobRoute = async () => {
+      const localizedJob = window.location.pathname.match(/^\/zh\/jobs\/([a-f0-9-]{20,64})\/?$/i);
+      if (localizedJob) {
+        window.history.replaceState({}, "", `/jobs/${localizedJob[1]}`);
+      }
+      setPathname(window.location.pathname);
       const routeLanguage = publicLanguage(window.location.pathname);
       if (routeLanguage) setLanguage(routeLanguage);
+      else if (localizedJob) setLanguage("zh");
       jobRouteAbortRef.current?.abort();
       jobRouteAbortRef.current = null;
       jobPollAbortRef.current?.abort();
@@ -736,8 +805,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
             if (!isCurrent()) return;
             if (access === "expired") { auth.expire(); return; }
             if (access === "account-changed") { auth.refresh(); return; }
+            throw new Error(expectedAccountId ? routeCopy.jobMissing : routeCopy.jobPrivate);
           }
-          throw new Error(response.status === 404 ? routeCopy.jobMissing : routeCopy.startFailed);
+          throw new Error(routeCopy.startFailed);
         }
         const nextJob = await response.json() as Job;
         if (isCurrent()) setJob(nextJob);
@@ -842,7 +912,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const navigationRevision = jobNavigationRevisionRef.current + 1;
     jobNavigationRevisionRef.current = navigationRevision;
     const isCurrent = currentWorkspaceRequest();
-    setBusy(true); setError(""); setJob(null); setUploadPercent(null); setSchemaOutcome("idle");
+    setBusy(true); setError(""); setSourceIssue(false); setJob(null); setUploadPercent(null); setSchemaOutcome("idle");
     try {
       if (composedInstruction.length > MAX_ANALYSIS_INSTRUCTION_CHARS) throw new Error(t.requestTooLong);
       const parsedOutputSchema = parseOutputSchema(outputSchema, t.invalidSchema);
@@ -880,9 +950,15 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       if (!isCurrent()) return;
       const message = submitError instanceof Error ? submitError.message : String(submitError);
       const clientMessage = message === t.missingFile || message === t.missingUrl || message === t.invalidSchema || message === t.requestTooLong;
+      const sourceFailure = message === t.missingFile || message === t.missingUrl || submitError instanceof VideoInputError;
+      setSourceIssue(sourceFailure);
       setError(clientMessage ? message : translateServerError(message, language));
-      if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus();
-      if (message === t.missingFile) dropZoneRef.current?.focus();
+      if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus({ preventScroll: true });
+      if (message === t.missingFile) dropZoneRef.current?.focus({ preventScroll: true });
+      window.requestAnimationFrame(() => {
+        const field = message === t.missingFile ? dropZoneRef.current : sourceFailure ? urlInputRef.current : null;
+        revealFormError(field);
+      });
     } finally {
       if (isCurrent()) {
         setBusy(false);
@@ -986,6 +1062,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setError("");
     setUploadPercent(null);
     window.history.pushState({}, "", publicPath(language));
+    setPathname(publicPath(language));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function restartAnalysis() { leaveJob(); }
@@ -993,12 +1070,12 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   // 用 effect 而不是 setTimeout 猜渲染时机。
   const wasInResult = useRef(false);
   useEffect(() => {
-    if (wasInResult.current && !job) urlInputRef.current?.focus();
+    if (wasInResult.current && !job) (mode === "url" ? urlInputRef.current : dropZoneRef.current)?.focus();
     wasInResult.current = Boolean(job);
-  }, [job]);
+  }, [job, mode]);
   // 点 Logo 回到首页只离开当前视图；永久任务继续处理并保留。
   function goHome() { leaveJob(); }
-  function selectFile(nextFile: File | undefined) { if (!nextFile) return; setFile(nextFile); setError(""); }
+  function selectFile(nextFile: File | undefined) { if (!nextFile) return; setFile(nextFile); setError(""); setSourceIssue(false); }
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.currentTarget.files?.[0];
     // A repeated selection of the same file must dispatch another change event.
@@ -1160,24 +1237,28 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
 
     <main className="main-shell">
       {accountError && <p className="account-error" role="alert">{accountError}</p>}
-      {auth.loading && !isPublicEntry && !job && <div className="session-loading" role="status"><span>{language === "zh" ? "正在打开工作区…" : "Opening your workspace…"}</span></div>}
-      {(!auth.loading || isPublicEntry) && !authenticated && !job && <WelcomeScreen language={language} enabled={auth.session?.enabled ?? isPublicEntry} unavailable={auth.unavailable} expired={auth.expired} error={error} onRefresh={auth.refresh} onHelp={() => setShowSettings(true)} />}
-      {authenticated && !job && showHistory && <WorkspaceLibrary key={accountId} language={language} onOpen={openHistoryJob} onDelete={deleteOwnedJob} onNew={goHome} onUnauthorized={auth.expire} legacyJobCount={auth.session?.legacyJobCount || 0} onClaimed={auth.refresh} />}
-      {authenticated && !job && showProviders && accountId && <UserProviders language={language} accountId={accountId} onUnauthorized={auth.expire} />}
-      {authenticated && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
-        <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "选择视频，填写需要整理的内容。结果会保存在「我的视频」中。" : "Choose a video and describe what you need. Results are saved in My videos."}</p></div></header>
+      {unknownPage && <section className="missing-page" aria-labelledby="missing-page-title"><h1 id="missing-page-title">{t.pageMissing}</h1><p>{t.pageMissingText}</p><button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
+      {!unknownPage && auth.loading && !isPublicEntry && !job && <div className="session-loading" role="status"><span>{language === "zh" ? "正在打开工作区…" : "Opening your workspace…"}</span></div>}
+      {!unknownPage && (!auth.loading || isPublicEntry) && !authenticated && !job && <WelcomeScreen language={language} enabled={auth.session?.enabled ?? isPublicEntry} unavailable={auth.unavailable} expired={auth.expired} error={error} onRefresh={auth.refresh} onHelp={() => setShowSettings(true)} />}
+      {!unknownPage && authenticated && !job && showHistory && <WorkspaceLibrary key={accountId} language={language} onOpen={openHistoryJob} onDelete={deleteOwnedJob} onNew={goHome} onUnauthorized={auth.expire} legacyJobCount={auth.session?.legacyJobCount || 0} onClaimed={auth.refresh} />}
+      {!unknownPage && authenticated && !job && showProviders && accountId && <UserProviders language={language} accountId={accountId} onUnauthorized={auth.expire} />}
+      {!unknownPage && authenticated && jobRoute && !job && !error && <div className="session-loading" role="status"><span>{t.openingJob}</span></div>}
+      {!unknownPage && authenticated && jobRoute && !job && error && <section className="missing-page" aria-labelledby="missing-job-title"><h1 id="missing-job-title">{t.jobMissingTitle}</h1>{error !== t.jobMissingTitle && <p>{error}</p>}<button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
+      {!unknownPage && authenticated && !jobRoute && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
+        <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "选择视频即可开始。分析要求可以留空，结果会保存在「我的视频」中。" : "Choose a video to start. The analysis request is optional. Results are saved in My videos."}</p></div></header>
+        {demoMode && <p className="demo-mode-banner" role="status">{t.mockBanner}</p>}
 
         <form className="capture-card" onSubmit={startAnalysis} aria-busy={busy || generatingSchema} aria-label={t.startOne}>
           <div className="workbench-source">
             <h2 id="video-source-heading" className="workbench-section-label">{t.sourceLabel}</h2>
             <div className="mode-switch" role="group" aria-label={t.sourceLabel}>
-              <button className={mode === "upload" ? "selected" : ""} type="button" aria-pressed={mode === "upload"} onClick={() => setMode("upload")}><Glyph name="upload" size={16} />{t.upload}</button>
-              <button className={mode === "url" ? "selected" : ""} type="button" aria-pressed={mode === "url"} onClick={() => setMode("url")}><Glyph name="link" size={16} />{t.videoUrl}</button>
+              <button className={mode === "upload" ? "selected" : ""} type="button" aria-pressed={mode === "upload"} onClick={() => { setMode("upload"); if (sourceIssue) { setError(""); setSourceIssue(false); } }}><Glyph name="upload" size={16} />{t.upload}</button>
+              <button className={mode === "url" ? "selected" : ""} type="button" aria-pressed={mode === "url"} onClick={() => { setMode("url"); if (sourceIssue) { setError(""); setSourceIssue(false); } }}><Glyph name="link" size={16} />{t.videoUrl}</button>
             </div>
-            {mode === "upload" ? <div ref={dropZoneRef} className={`drop-zone ${file ? "has-file" : ""}`} onClick={() => fileInputRef.current?.click()} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]); }} role="button" tabIndex={0} aria-invalid={error === t.missingFile} aria-describedby={error === t.missingFile ? "analysis-form-error" : undefined} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInputRef.current?.click(); } }}>
+            {mode === "upload" ? <div ref={dropZoneRef} className={`drop-zone ${file ? "has-file" : ""}`} onClick={() => fileInputRef.current?.click()} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]); }} role="button" tabIndex={0} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInputRef.current?.click(); } }}>
               <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={chooseFile} />
               <span className="drop-icon"><Glyph name="upload" size={22} /></span><strong>{file ? file.name : t.drop}</strong><small>{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · ${t.ready}` : fileHint}</small>
-            </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={t.urlPlaceholder} aria-invalid={error === t.missingUrl} aria-describedby={error === t.missingUrl ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
+            </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => { setUrl(event.target.value); if (sourceIssue) { setError(""); setSourceIssue(false); } }} placeholder={t.urlPlaceholder} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
             {sourceError && <p id="analysis-form-error" className="form-error" role="alert">{error}</p>}
           </div>
           <section className="workbench-analysis" aria-labelledby="analysis-mode-heading">
@@ -1186,13 +1267,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
             <div className="starter-templates"><span>{language === "zh" ? "从一个用途开始" : "Start with a use case"}</span>{(["learn", "meeting", "products"] as const).map((kind, index) => <button key={kind} type="button" disabled={generatingSchema || busy} onClick={() => applyStarter(kind)}>{(language === "zh" ? ["课程分析", "访谈 / 会议", "产品整理"] : ["Study analysis", "Interview / meeting", "Product details"])[index]}<span aria-hidden="true"><Icon name="arrow-up-right" size={18} /></span></button>)}</div>
             <label className="analysis-request-field">
               <span className="analysis-request-label"><strong>{t.analysisRequirement}</strong><small className={instruction.length > instructionLimit ? "over-limit" : ""}>{instruction.length}/{instructionLimit}</small></span>
-              <textarea value={instruction} disabled={generatingSchema} onChange={(event) => { setInstruction(event.target.value); setSchemaActionError(""); setConfigNotice(""); }} maxLength={instructionLimit} rows={4} placeholder={t.instructionPlaceholder} />
+              <textarea value={instruction} disabled={generatingSchema} onChange={(event) => { setInstruction(event.target.value); setSchemaActionError(""); setConfigNotice(""); }} maxLength={instructionLimit} rows={3} placeholder={t.instructionPlaceholder} />
             </label>
             <div className="analysis-suggestions">
               <span>{t.quickSuggestions}</span>
               <div>{analysisSuggestions(language).map((suggestion) => {
                 const selected = suggestionIds.includes(suggestion.id);
-                return <button key={suggestion.id} type="button" disabled={generatingSchema} className={selected ? "selected" : ""} aria-pressed={selected} aria-label={`${suggestion.label}: ${suggestion.description}`} title={suggestion.description} onClick={() => toggleSuggestion(suggestion.id)}><i aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={13} /></i><span><strong>{suggestion.label}</strong></span></button>;
+                return <button key={suggestion.id} type="button" disabled={generatingSchema} className={selected ? "selected" : ""} aria-pressed={selected} aria-label={`${suggestion.label}: ${suggestion.description}`} title={suggestion.description} onClick={() => toggleSuggestion(suggestion.id)}><i aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={13} /></i><span><strong>{suggestion.label}</strong><small>{suggestion.description}</small></span></button>;
               })}</div>
             </div>
             <div className={`json-workflow ${hasOutputSchema && !outputSchemaNeedsReview ? "configured" : ""}`}>
@@ -1214,8 +1295,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
           {error && !sourceError && <p id="analysis-form-error" className="form-error" role="alert">{error}</p>}
         </form>
       </section>}
-      {job && !hasResult && <ProgressView job={job} progress={progress} error={error} onClear={leaveJob} onRetry={retryAnalysis} retrying={busy} language={language} />}
-      {hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} onSubtitleStatus={(status) => { setTranslatingSubtitles(status.translating); setSubtitleOutcome(status.outcome); }} />}
+      {!unknownPage && job && !hasResult && <ProgressView job={job} progress={progress} error={error} onClear={leaveJob} onRetry={retryAnalysis} retrying={busy} language={language} />}
+      {!unknownPage && hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} onSubtitleStatus={(status) => { setTranslatingSubtitles(status.translating); setSubtitleOutcome(status.outcome); }} />}
     </main>
     {showAdvancedSettings && <AdvancedSettingsDialog language={language} outputSchema={editorInitialSchema} fieldDescriptions={editorInitialFieldDescriptions} initialView={schemaDialogInitialView} returnFocusRef={schemaDialogReturnFocusRef} onCancel={() => setShowAdvancedSettings(false)} onApply={(next) => {
       setOutputSchema(next.outputSchema);
@@ -1237,7 +1318,7 @@ function ProgressView({ job, progress, error, onClear, onRetry, retrying, langua
   const stageLabel = job.progress ? t.stage[job.progress.stage] || t.processing : t.processing;
   const steps = progressStepStates(job.progress?.stage || "queued", job.status, safeProgress);
   const failureText = error || job.error || (failed ? job.progress?.detail : "");
-  return <section className="progress-layout"><div className="progress-copy"><span className="page-label">{job.source === "url" ? t.analyzingRemote : t.analyzingLocal}</span><h1>{failed ? (language === "zh" ? "分析未完成" : "Analysis incomplete") : t.progressTitle}</h1><p>{failed ? (job.retryable ? (language === "zh" ? "来源和分析要求已经保留，可以直接重试。" : "Your source and analysis request are saved. You can retry here.") : (language === "zh" ? "视频来源已不可用，请重新导入视频。" : "The video source is no longer available. Please import it again.")) : t.progressText}</p><strong className="progress-job-title">{job.title}</strong></div>
+  return <section className="progress-layout"><div className="progress-copy"><span className="page-label">{failed ? (job.source === "url" ? t.failedRemote : t.failedLocal) : (job.source === "url" ? t.analyzingRemote : t.analyzingLocal)}</span><h1>{failed ? (language === "zh" ? "分析未完成" : "Analysis incomplete") : t.progressTitle}</h1><p>{failed ? (job.retryable ? (language === "zh" ? "来源和分析要求已经保留，可以直接重试。" : "Your source and analysis request are saved. You can retry here.") : (language === "zh" ? "视频来源已不可用，请重新导入视频。" : "The video source is no longer available. Please import it again.")) : t.progressText}</p><strong className="progress-job-title">{job.title}</strong></div>
     <div className={`progress-card ${failed ? "failed" : ""}`}><div className="progress-status"><span aria-live="polite" aria-atomic="true">{stageLabel}</span><strong aria-hidden={failed}>{failed ? <Icon name="alert" size={44} /> : `${safeProgress}%`}</strong></div>{!failed && <div className="progress-track" role="progressbar" aria-label={stageLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={safeProgress}><span style={{ width: `${safeProgress}%` }} /></div>}{!failed && <p>{translateProgressDetail(job.progress?.detail, language) || t.preparing}</p>}{failureText && <div className="inline-error" role="alert">{translateServerError(failureText, language, { preserveUnknown: failed })}</div>}<div className="process-list"><span className={steps[0]} aria-current={steps[0] === "current" ? "step" : undefined}>{t.entered}</span><span className={steps[1]} aria-current={steps[1] === "current" ? "step" : undefined}>{t.mediaAnalysis}</span><span className={steps[2]} aria-current={steps[2] === "current" ? "step" : undefined}>{t.readableResult}</span></div>{failed ? <div className="retry-row">{job.owned && job.retryable && <button className="primary-button" type="button" disabled={retrying} onClick={onRetry}>{retrying ? t.starting : t.retry}<Glyph name="arrow" size={17} /></button>}<button className="text-button" type="button" onClick={onClear}>{language === "zh" ? "重新导入视频" : "Import another video"}</button></div> : <button className="text-button" type="button" onClick={onClear}>{t.cancel}</button>}</div>
   </section>;
 }
@@ -1625,6 +1706,8 @@ function InfoModal({ onClose, language }: { onClose: () => void; language: Langu
   onCloseRef.current = onClose;
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); }
@@ -1636,7 +1719,7 @@ function InfoModal({ onClose, language }: { onClose: () => void; language: Langu
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => { window.removeEventListener("keydown", onKeyDown); if (previousFocus?.isConnected) previousFocus.focus(); };
+    return () => { window.removeEventListener("keydown", onKeyDown); document.body.style.overflow = previousOverflow; if (previousFocus?.isConnected) previousFocus.focus(); };
 
   }, []);
   return <div className="modal-backdrop" role="presentation" onClick={onClose}><div className="info-modal" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="info-title" onClick={(event) => event.stopPropagation()}><button ref={closeRef} className="modal-close" type="button" onClick={onClose} aria-label={t.close}><Icon name="close" size={20} /></button><div className="info-modal-head"><CompanionPortrait /><div><h2 id="info-title">{t.aboutTitle}</h2><p>{t.aboutText}</p></div></div><div className="help-steps">{t.aboutSteps.map((step) => <section key={step.title}><strong>{step.title}</strong><p>{step.text}</p></section>)}</div><p className="modal-muted">{t.aboutMuted}</p><button className="primary-button" type="button" onClick={onClose}>{t.gotIt}<Glyph name="arrow" size={17} /></button></div></div>;

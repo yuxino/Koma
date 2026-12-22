@@ -15,7 +15,8 @@ const englishProgressDetails: Readonly<Record<string, string>> = {
   "正在把视频放入临时空间。": "Downloading the video.",
   "正在把原视频保存到长期存储。": "Saving the original video for replay.",
   "正在保存关键帧和分析产物。": "Saving key frames and analysis files.",
-  "分析已经完成。": "Analysis complete."
+  "分析已经完成。": "Analysis complete.",
+  "服务重启中断了这次分析。如果原视频还在，可以直接重试。": "A server restart interrupted this analysis. If the original video is still available, you can retry."
 };
 
 /** Translate the pipeline's known messages without replacing provider details. */

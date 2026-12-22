@@ -116,6 +116,24 @@ describe("Fun-ASR subtitle adapter", () => {
       })
     })).rejects.toThrow("免费额度已用完 [redacted]");
   });
+
+  it("explains an unauthorized transcription response without leaking the API key", async () => {
+    const dir = await mkdtemp(join(os.tmpdir(), "koma-asr-test-"));
+    tempDirs.push(dir);
+    const path = join(dir, "segment-000.mp3");
+    await writeFile(path, "audio");
+
+    await expect(requestSegmentSubtitle({
+      segment: { path, startMs: 0, endMs: 1000 },
+      apiKey: "secret-key",
+      baseUrl: "https://example.com/v1",
+      model: "fun-asr-flash-2026-06-15",
+      fetchImpl: async () => new Response("{}", {
+        status: 401,
+        headers: { "content-type": "application/json" }
+      })
+    })).rejects.toThrow("请检查 API Key 或模型权限");
+  });
 });
 
 describe("OpenAI-compatible subtitle adapter", () => {

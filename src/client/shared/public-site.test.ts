@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copyFor } from "./public-copy.js";
-import { llmsFullTxt, llmsTxt, pageMetadata, publicLanguage, publicPageTitle, publicPath, publicRoute, REPOSITORY_URL, sitemapXml } from "./public-site.js";
+import { isApplicationPath, llmsFullTxt, llmsTxt, pageMetadata, preferredLanguage, publicLanguage, publicPageTitle, publicPath, publicRoute, REPOSITORY_URL, sitemapXml } from "./public-site.js";
 
 describe("public product metadata", () => {
   it("only recognizes the canonical public language paths", () => {
@@ -12,6 +12,12 @@ describe("public product metadata", () => {
     expect(publicPath("en")).toBe("/");
     expect(publicPath("zh")).toBe("/zh/");
     expect(publicPath("en", "guide")).toBe("/guide/");
+    expect(preferredLanguage("/jobs/01234567-89ab-cdef-0123-456789abcdef", "zh", "en-US")).toBe("zh");
+    expect(preferredLanguage("/jobs/01234567-89ab-cdef-0123-456789abcdef", null, "zh-CN")).toBe("zh");
+    expect(preferredLanguage("/zh/jobs", null, "en-US")).toBe("zh");
+    expect(isApplicationPath("/jobs/01234567-89ab-cdef-0123-456789abcdef")).toBe(true);
+    expect(isApplicationPath("/zh/jobs")).toBe(false);
+    expect(isApplicationPath("/unknown")).toBe(false);
     expect(publicPageTitle("en")).toBe("Koma — AI Video Summaries, Transcription & Key Frames");
     expect(publicPageTitle("zh")).toBe("Koma — AI 视频总结、字幕提取与关键帧分析");
   });

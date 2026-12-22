@@ -196,7 +196,7 @@ export async function requestSegmentSubtitle({
   });
   const body = await response.json().catch(() => ({})) as FunAsrSyncResponse;
   if (!response.ok) {
-    const message = body.output?.message || (body as { message?: string }).message || (body as { code?: string }).code || `听写模型请求失败：${response.status}`;
+    const message = body.output?.message || (body as { message?: string }).message || (body as { code?: string }).code || asrHttpError(response.status);
     if (/ASR_RESPONSE_HAVE_NO_WORDS/.test(String(message))) return [];
     throw new Error(scrubSecrets(String(message), [apiKey]));
   }
@@ -254,7 +254,7 @@ export async function requestOpenAICompatibleSubtitle({
   });
   const body = await response.json().catch(() => ({})) as OpenAITranscriptionResponse;
   if (!response.ok) {
-    throw new Error(scrubSecrets(body.error?.message || body.message || `听写模型请求失败：${response.status}`, [apiKey]));
+    throw new Error(scrubSecrets(body.error?.message || body.message || asrHttpError(response.status), [apiKey]));
   }
 
   const lines = (Array.isArray(body.segments) ? body.segments : [])
@@ -296,7 +296,7 @@ async function submitAsrTask({ fileUrl, apiKey, baseUrl, model, timeoutMs, fetch
   });
   const body = await response.json().catch(() => ({})) as { output?: { message?: string; task_id?: string }; message?: string; code?: string };
   if (!response.ok) {
-    throw new Error(scrubSecrets(body.output?.message || body.message || body.code || `听写任务提交失败：${response.status}`, [apiKey]));
+    throw new Error(scrubSecrets(body.output?.message || body.message || body.code || asrHttpError(response.status), [apiKey]));
   }
   const taskId = body.output?.task_id;
   if (!taskId) throw new Error("听写任务没有返回任务编号。");
@@ -416,6 +416,13 @@ interface OpenAITranscriptionResponse {
   segments?: Array<{ start?: number; end?: number; text?: string }>;
   error?: { message?: string };
   message?: string;
+}
+
+function asrHttpError(status: number): string {
+  if (status === 401 || status === 403) return `听写服务拒绝了这次请求（HTTP ${status}）。请检查 API Key 或模型权限。`;
+  if (status === 429) return "听写服务请求过于频繁（HTTP 429）。请稍后重试。";
+  if (status >= 500) return `听写服务暂时不可用（HTTP ${status}）。请稍后重试。`;
+  return `听写模型请求失败：${status}`;
 }
 
 interface AsrTaskResponse {

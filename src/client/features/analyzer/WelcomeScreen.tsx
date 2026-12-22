@@ -30,7 +30,7 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
       <div className="welcome-account-note"><p>{copy.accountNote}</p></div>
       <p className="welcome-guide-link"><a href={publicPath(language, "guide")}>{copy.guideCta}</a></p>
     </div>
-    <div className="welcome-capabilities">{copy.capabilities.map(([title, description], index) => <div key={title}><div><h2>{title}</h2><p>{description}</p></div></div>)}</div>
+    <div className="welcome-capabilities">{copy.capabilities.map(([title, description]) => <div key={title}><div><h2>{title}</h2><p>{description}</p></div></div>)}</div>
     <section className="welcome-guide" aria-labelledby="welcome-steps-title">
       <h2 id="welcome-steps-title">{copy.stepsTitle}</h2>
       <ol>{copy.steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
@@ -44,8 +44,8 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
       {copy.faq.map(item => <article key={item.question}><h3>{item.question}</h3><p>{item.answer}</p></article>)}
     </section>
     <details className="welcome-details"><summary>{copy.privacySummary}</summary>
-      <section><h2>{copy.privacyTitle}</h2><p>{copy.privacyText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}#${zh ? "数据与隐私" : "data-and-privacy"}`}>{copy.privacyLink}</a></section>
-      <section><h2>{copy.limitsTitle}</h2><p>{copy.limitsText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}`}>{copy.sourceLink}</a></section>
+      <section><h2>{copy.privacyTitle}</h2><p>{copy.privacyText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}#${zh ? "数据与隐私" : "data-and-privacy"}`} target="_blank" rel="noreferrer">{copy.privacyLink}</a></section>
+      <section><h2>{copy.limitsTitle}</h2><p>{copy.limitsText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}`} target="_blank" rel="noreferrer">{copy.sourceLink}</a></section>
     </details>
     <footer className="welcome-footer"><button type="button" onClick={onHelp}>{copy.help}</button><a href={publicPath(language, "guide")}>{copy.guideCta}</a><a href={REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a><a href={`${REPOSITORY_URL}/issues`} target="_blank" rel="noreferrer">{copy.issues}</a></footer>
   </section>;

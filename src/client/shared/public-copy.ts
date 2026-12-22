@@ -41,16 +41,16 @@ export const publicCopy = {
       { question: "Do I need to sign in?", answer: "Yes. Web analysis requires GitHub sign-in. Login only reads public profile information and does not request repository access." },
       { question: "What results does Koma produce?", answer: "Summaries, chapters, tags, subtitles, key-frame descriptions, and optional custom fields. Search a subtitle line or click a timestamp, chapter, tag, or key frame to return to that moment in the source video. AI output can be inaccurate; check it against the source." },
       { question: "Can I export the results?", answer: "Yes. Export Markdown analysis and SRT subtitles, or define custom fields and download JSON, CSV, Markdown, SRT, or TXT." },
-      { question: "Where are videos processed and stored?", answer: "Audio is sent to the configured speech provider. Key frames and transcript context are sent to the configured vision provider. New jobs are visible to the owner and administrators, and videos and results stay stored until the owner or an administrator deletes them." },
+      { question: "Where are videos processed and stored?", answer: "During analysis, audio is sent to the speech service, and key frames plus subtitle context are sent to the vision service. New jobs are visible to you and administrators. Videos and results stay until you or an administrator deletes them." },
       { question: "Can I use my own model key?", answer: "Signed-in users can paste their own API key. The key stays in the browser and is sent only with an analysis request. It is not stored on the server or written to logs." },
       { question: "Can I self-host Koma?", answer: "Yes. Self-hosting requires Node.js 22.13 or newer, GitHub sign-in, and speech and vision providers. Unconfigured providers produce mock output. Setup notes are in the GitHub repository." }
     ] satisfies PublicFaqItem[],
     privacySummary: "Usage limits and data privacy",
     privacyTitle: "How videos and data are handled",
-    privacyText: "Audio is sent to the configured speech provider; key frames and transcript context are sent to the configured vision provider. Videos and results stay stored until their owner or an administrator deletes them. New account-owned jobs check ownership; issued signed download links remain usable by their holder until expiry.",
+    privacyText: "During analysis, audio is sent to the speech service, and key frames plus subtitle context are sent to the vision service. Videos and results stay until you or an administrator deletes them. Replay requires your signed-in account. Issued download links remain usable until they expire.",
     privacyLink: "Data and privacy details",
-    limitsTitle: "Self-hosting and limits",
-    limitsText: "Self-hosting requires Node.js 22.13 or newer, GitHub sign-in, and speech and vision providers. Unconfigured providers produce mock output. Uploads default to 500 MB and 15 minutes, subject to the site's settings. Only local uploads and downloadable MP4 URLs are accepted. Third-party platform pages, share links, and login-protected media are not supported.",
+    limitsTitle: "Limits",
+    limitsText: "Sign in with GitHub to analyze a video. Uploads default to 500 MB and 15 minutes, subject to this site's settings. Only local uploads and downloadable MP4 URLs are accepted. Third-party platform pages, share links, and login-protected media are not supported. After signing in, you can paste your own model API key; it stays in this browser.",
     sourceLink: "Source and setup guide",
     help: "Help",
     issues: "Report an issue",
@@ -68,7 +68,7 @@ export const publicCopy = {
     guideNotes: [
       "A public Koma site needs GitHub sign-in for web analysis. The local command-line tool can run without a GitHub account.",
       "Real subtitles need a speech provider. Summaries, frame analysis, and custom output need a vision provider. If those services are not configured, the site uses mock output.",
-      "Issued download links remain usable by anyone who holds them until they expire. Previously downloaded or cached copies cannot be recalled."
+      "Download links you generate stay usable until they expire. Copies that were already downloaded or cached cannot be recalled."
     ]
   },
   zh: {
@@ -107,16 +107,16 @@ export const publicCopy = {
       { question: "必须登录吗？", answer: "需要。网页分析使用 GitHub 登录。登录只读取公开账号信息，不申请仓库权限。" },
       { question: "会得到哪些结果？", answer: "摘要、章节、标签、字幕、关键帧描述，以及可选的自定义字段。可以搜索字幕，或点击时间、章节、标签、关键帧回到原片对应位置。AI 输出可能有误，请对照原片核实。" },
       { question: "可以导出结果吗？", answer: "可以。能够导出 Markdown 分析和 SRT 字幕，也可以自定义字段并下载 JSON、CSV、Markdown、SRT 或 TXT。" },
-      { question: "视频在哪里处理和保存？", answer: "音频会发送给配置的语音服务，关键帧和字幕上下文会发送给视觉服务。新任务仅所有者和管理员可访问，视频与结果保留到本人或管理员删除。" },
+      { question: "视频在哪里处理和保存？", answer: "分析时，音频会发送给语音服务，关键帧和字幕上下文会发送给视觉服务。新任务仅你和管理员可访问。视频和结果会保留到你或管理员删除。" },
       { question: "可以使用自己的模型 Key 吗？", answer: "登录后可以粘贴自己的 API Key。Key 只保存在浏览器，仅在分析请求中发送，不会写入服务器或日志。" },
       { question: "可以自行部署 Koma 吗？", answer: "可以。自行部署需要 Node.js 22.13 或更新版本、GitHub 登录，以及语音和视觉服务。未配置相应服务时使用演示数据。配置说明在 GitHub 仓库中。" }
     ] satisfies PublicFaqItem[],
     privacySummary: "使用限制与数据隐私",
     privacyTitle: "视频与数据如何处理",
-    privacyText: "音频会发送给配置的语音服务，关键帧和字幕上下文会发送给视觉服务。视频与分析结果保留到本人或管理员删除；新建账号任务会检查所有者权限。已签发的下载链接在到期前仍可被持有者使用。",
+    privacyText: "分析时，音频会发送给语音服务，关键帧和字幕上下文会发送给视觉服务。视频和结果会保留到你或管理员删除。回看需要登录本人账号；已经生成的下载链接在到期前仍可使用。",
     privacyLink: "数据与隐私说明",
-    limitsTitle: "自行部署与使用限制",
-    limitsText: "自行部署需要 Node.js 22.13 或更新版本，并配置 GitHub 登录、语音与视觉服务；未配置模型服务时使用模拟输出。上传默认限 500 MB、15 分钟，实际以站点配置为准。只接受本地上传或可直接下载的 MP4 直链，不解析第三方平台页面、分享链接或需要登录的视频。",
+    limitsTitle: "使用限制",
+    limitsText: "需要使用 GitHub 登录。上传默认不超过 500 MB、15 分钟，实际以本站配置为准。只接受本地上传或可直接下载的 MP4 直链，不解析第三方平台页面、分享链接或需要登录的视频。你可以在登录后粘贴自己的模型 API Key；Key 只保存在当前浏览器。",
     sourceLink: "源码与部署指南",
     help: "使用帮助",
     issues: "反馈问题",
@@ -134,7 +134,7 @@ export const publicCopy = {
     guideNotes: [
       "公开站点的网页分析需要 GitHub 登录。本地命令行工具可以在没有 GitHub 账号的情况下运行。",
       "真实字幕需要语音服务。摘要、画面分析和自定义输出需要视觉模型。未配置相应服务时，站点使用演示数据。",
-      "已签发的下载链接在到期前仍可被持有者使用。此前已下载或缓存的副本无法收回。"
+      "你生成的下载链接在到期前仍可使用。已经下载或缓存的副本无法收回。"
     ]
   }
 } as const;

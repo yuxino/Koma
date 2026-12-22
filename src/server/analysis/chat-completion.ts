@@ -178,5 +178,12 @@ function sanitizedUpstreamMessage(status: number, body: ChatCompletionResponse, 
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 400);
-  return safe ? `模型请求失败（HTTP ${status}）：${safe}` : `模型请求失败（HTTP ${status}）。`;
+  const lead = status === 401 || status === 403
+    ? `模型服务拒绝了这次请求（HTTP ${status}）。请检查 API Key 或模型权限`
+    : status === 429
+      ? `模型服务请求过于频繁（HTTP 429）。请稍后重试`
+      : status >= 500
+        ? `模型服务暂时不可用（HTTP ${status}）。请稍后重试`
+        : `模型请求失败（HTTP ${status}）`;
+  return safe ? `${lead}：${safe}` : `${lead}。`;
 }

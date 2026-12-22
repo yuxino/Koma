@@ -120,6 +120,7 @@ describe("requestChatCompletion", () => {
     expect(error).toBeInstanceOf(ChatCompletionUpstreamError);
     expect((error as ChatCompletionUpstreamError).upstreamStatus).toBe(401);
     expect((error as Error).message).toContain("401");
+    expect((error as Error).message).toContain("API Key");
     expect((error as Error).message).not.toContain("openrouter-secret-key");
     expect((error as Error).message).not.toContain("another-secret");
   });

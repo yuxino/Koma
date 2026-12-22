@@ -184,7 +184,7 @@ export function UserProviders({ language, accountId, onUnauthorized }: { languag
       <h1>{t.title}</h1>
       <p>{t.intro}</p>
     </header>
-    {settings && <p className="user-providers-current">{t.current}：{usingOwnKey ? t.yours : t.siteDefault} · {currentProvider}{currentModel ? ` · ${currentModel}` : ""}{usingOwnKey ? ` · ${t.keyHint}` : ""}</p>}
+    {settings && <p className="user-providers-current">{t.current}{language === "zh" ? "：" : ": "}{usingOwnKey ? t.yours : t.siteDefault} · {currentProvider}{currentModel ? ` · ${currentModel}` : ""}{usingOwnKey ? ` · ${t.keyHint}` : ""}</p>}
     <form onSubmit={save}>
       <label>
         <span>{t.apiKey}</span>
@@ -199,7 +199,7 @@ export function UserProviders({ language, accountId, onUnauthorized }: { languag
           {(settings?.options.vision || []).filter((item) => item !== "mock").map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </label>}
-      {detection.ambiguous && !provider && <p className="user-providers-hint">{t.ambiguous}</p>}
+      {detection.ambiguous && !provider && error !== t.ambiguous && <p className="user-providers-hint">{t.ambiguous}</p>}
       {selectedProvider && visionModels.length > 0 && <label>
         <span>{t.visionModel}</span>
         <select value={selectedVisionModel} onChange={(event) => setVisionModel(event.target.value)}>
