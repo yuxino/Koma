@@ -10,6 +10,20 @@ export function publicLanguage(pathname: string): PublicLanguage | undefined {
   return undefined;
 }
 
+export function preferredLanguage(pathname: string, stored?: string | null, navigatorLanguage?: string | null): PublicLanguage {
+  const fromPath = publicLanguage(pathname) ?? (pathname === "/zh" || pathname.startsWith("/zh/") ? "zh" : undefined);
+  if (fromPath) return fromPath;
+  if (stored === "zh" || stored === "en") return stored;
+  return navigatorLanguage?.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+export function isApplicationPath(pathname: string): boolean {
+  return publicLanguage(pathname) !== undefined
+    || pathname === "/admin"
+    || pathname === "/admin/"
+    || /^\/jobs\/[a-f0-9-]{20,64}\/?$/i.test(pathname);
+}
+
 const descriptions = {
   en: "Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, and key frames. Revisit the source or export Markdown, SRT, and JSON.",
   zh: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，生成摘要、可搜索字幕、章节和关键帧。点击结果回看原片，或导出 Markdown、SRT 与 JSON。"

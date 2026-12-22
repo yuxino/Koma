@@ -29,7 +29,7 @@ const translations: Array<[RegExp, string]> = [
   [/不支持访问本机或内网地址/, "Local or private network addresses are not allowed."],
   [/返回的是网页|不是可直接下载的视频/, "This URL returned a web page instead of a downloadable video."],
   [/下载不完整|视频没有完整到达/, "Video download was incomplete. Try again or use a direct video URL."],
-  [/视频地址无法访问/, "The video URL could not be accessed."],
+  [/视频地址无法访问/, "The video URL could not be accessed. Check that the link is public and still valid."],
   [/MP4 直链重定向/, "The MP4 URL returned an invalid redirect or redirected too many times."],
   [/听写任务超时/, "Transcription timed out. Please try again."],
   [/ASR_PROVIDER=.*缺少/, "The transcription provider configuration is incomplete."],
@@ -56,7 +56,25 @@ const translations: Array<[RegExp, string]> = [
   [/产物文件|JSON 产物不是有效 JSON/, "The model could not generate the requested file correctly. Please try again or reduce the output."],
   [/画面模型请求失败/, "The vision model request failed. Please try again."],
   [/音频切片超过/, "An audio segment exceeds the size limit."],
-  [/这次分析已经消失了/, "This analysis is no longer available."],
+  [/这次分析已经消失了|找不到这次分析/, "This analysis could not be found. It may be private, deleted, or opened from another account."],
+  [/这次分析是私人记录/, "This analysis is private or no longer available. Sign in with the GitHub account that owns it."],
+  [/服务重启中断了这次分析/, "A server restart interrupted this analysis. If the original video is still available, you can retry."],
+  [/模型服务拒绝了这次请求/, "The model service rejected this request. Check the API key or model permissions."],
+  [/模型服务请求过于频繁/, "The model service is rate-limiting requests. Please try again shortly."],
+  [/模型服务暂时不可用/, "The model service is temporarily unavailable. Please try again shortly."],
+  [/模型请求失败/, "The model request failed. Please try again."],
+  [/听写服务拒绝了这次请求/, "The transcription service rejected this request. Check the API key or model permissions."],
+  [/听写服务请求过于频繁/, "The transcription service is rate-limiting requests. Please try again shortly."],
+  [/听写服务暂时不可用/, "The transcription service is temporarily unavailable. Please try again shortly."],
+  [/听写模型请求失败/, "Transcription failed. Please try again."],
+  [/视频文件为空/, "The video file is empty. Please upload it again."],
+  [/视频文件尚未就绪/, "The video file is not ready yet. Please try again."],
+  [/上传字段太大或不完整/, "An upload field was too large or incomplete."],
+  [/上传字段不能重复/, "Upload fields cannot be repeated."],
+  [/结构化提取还没有完成/, "Structured extraction is not finished yet."],
+  [/这次任务没有请求结构化提取/, "This analysis did not request structured extraction."],
+  [/翻译字幕需要可用的视觉/, "Subtitle translation needs a configured vision or chat model."],
+  [/字幕翻译结果无法解析/, "The subtitle translation could not be read. Please try again."],
   [/这张抽帧已经消失了/, "This frame is no longer available."],
   [/这段视频已经消失了/, "This video is no longer available."],
   [/没有找到这个地址/, "This endpoint was not found."],
@@ -76,6 +94,7 @@ export function translateServerError(message: string | null | undefined, languag
   const text = typeof message === "string" ? message.trim() : "";
   if (!text) return "";
   if (language === "zh") return text;
+  if (!/[\u3400-\u9fff]/.test(text)) return options.preserveUnknown ? (message ?? text) : text;
   for (const [pattern, english] of translations) {
     if (pattern.test(text)) return english;
   }

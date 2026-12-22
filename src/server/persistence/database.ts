@@ -285,7 +285,7 @@ export async function deleteJobRecord(id: string): Promise<void> {
 
 export async function markInterruptedJobs(now = Date.now()): Promise<void> {
   await initializeDatabase();
-  const detail = "服务重启中断了这次分析，请重新提交。";
+  const detail = "服务重启中断了这次分析。如果原视频还在，可以直接重试。";
   const sql = "UPDATE koma_jobs SET status = 'failed', stage = 'failed', percent = 100, detail = ?, error = ?, updated_at = ? WHERE status IN ('queued', 'processing')";
   if (databaseDriver() === "mysql") await mysqlPool!.execute(sql, [detail, detail, now]);
   else sqliteDatabase!.prepare(sql).run(detail, detail, now);

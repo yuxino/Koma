@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageMetadata, publicLanguage, publicPageTitle, publicPath } from "./public-site.js";
+import { isApplicationPath, pageMetadata, preferredLanguage, publicLanguage, publicPageTitle, publicPath } from "./public-site.js";
 
 describe("public product metadata", () => {
   it("only recognizes the two canonical public language paths", () => {
@@ -8,6 +8,12 @@ describe("public product metadata", () => {
     for (const path of ["/jobs/01234567-89ab-cdef-0123-456789abcdef", "/admin", "/api/my/jobs", "/missing"]) expect(publicLanguage(path)).toBeUndefined();
     expect(publicPath("en")).toBe("/");
     expect(publicPath("zh")).toBe("/zh/");
+    expect(preferredLanguage("/jobs/01234567-89ab-cdef-0123-456789abcdef", "zh", "en-US")).toBe("zh");
+    expect(preferredLanguage("/jobs/01234567-89ab-cdef-0123-456789abcdef", null, "zh-CN")).toBe("zh");
+    expect(preferredLanguage("/zh/jobs", null, "en-US")).toBe("zh");
+    expect(isApplicationPath("/jobs/01234567-89ab-cdef-0123-456789abcdef")).toBe(true);
+    expect(isApplicationPath("/zh/jobs")).toBe(false);
+    expect(isApplicationPath("/unknown")).toBe(false);
     expect(publicPageTitle("en")).toBe("Koma — AI Video Summaries, Transcription & Key Frames");
     expect(publicPageTitle("zh")).toBe("Koma — AI 视频总结、字幕提取与关键帧分析");
   });

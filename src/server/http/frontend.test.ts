@@ -97,7 +97,19 @@ describe("private application shell", () => {
     }
   });
 
-  it.each(["/unknown", "/admin/not-a-page", "/jobs", "/jobs/not-a-job", `${JOB}/extra`, "/api", "/api/missing", "/assets/missing.js", "/app.html", "/%61pp.html", "/app%2ehtml", "/extra.HTML", "/nested", "/nested/", "/nested/index.html", "/app.html.gz", "/api/static.txt", "/admin/static.txt", "/jobs/static.txt", "/.hidden", "/%2ehidden"])("does not fall back to public HTML for %s", async url => {
+  it.each(["/unknown", "/admin/not-a-page", "/jobs", "/jobs/not-a-job", `${JOB}/extra`, "/zh/jobs", "/library", "/nested", "/nested/"])("serves the application shell for the missing page %s", async url => {
+    for (const method of ["GET", "HEAD"] as const) {
+      const response = await app.inject({ method, url });
+      expect(response.statusCode).toBe(404);
+      expect(response.headers["x-robots-tag"]).toBe(PRIVATE_ROBOTS);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      if (method === "GET") expect(response.body).toBe(PRIVATE_APP);
+      else expect(response.body).toBe("");
+      expect(response.body).not.toMatch(/SoftwareApplication|English product page|中文产品页面/);
+    }
+  });
+
+  it.each(["/api", "/api/missing", "/assets/missing.js", "/app.html", "/%61pp.html", "/app%2ehtml", "/extra.HTML", "/nested/index.html", "/app.html.gz", "/api/static.txt", "/admin/static.txt", "/jobs/static.txt", "/.hidden", "/%2ehidden"])("does not fall back to public HTML for %s", async url => {
     for (const method of ["GET", "HEAD"] as const) {
       const response = await app.inject({ method, url });
       expect(response.statusCode).toBe(404);

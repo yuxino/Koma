@@ -9,7 +9,13 @@ describe("translateServerError", () => {
   it("maps known server errors to English", () => {
     expect(translateServerError("视频太大了，第一版最多支持 500 MB。", "en")).toBe("Video is too large. Reduce the file size or pick a shorter video.");
     expect(translateServerError("这个文件里没有视频画面，请换一个带画面的视频。", "en")).toBe("This file has no video track. Please choose a video with visuals.");
-    expect(translateServerError("这次分析已经消失了。", "en")).toBe("This analysis is no longer available.");
+    expect(translateServerError("这次分析已经消失了。", "en")).toBe("This analysis could not be found. It may be private, deleted, or opened from another account.");
+    expect(translateServerError("找不到这次分析。", "en")).toContain("could not be found");
+    expect(translateServerError("This analysis is private or no longer available. Sign in with the GitHub account that owns it.", "en")).toContain("Sign in");
+    expect(translateServerError("Sign in to open your private video.", "en")).toBe("Sign in to open your private video.");
+    expect(translateServerError("服务重启中断了这次分析。如果原视频还在，可以直接重试。", "en")).toContain("retry");
+    expect(translateServerError("模型服务拒绝了这次请求（HTTP 401）。请检查 API Key 或模型权限。", "en")).toContain("API key");
+    expect(translateServerError("听写服务请求过于频繁（HTTP 429）。请稍后重试。", "en")).toContain("rate-limiting");
     expect(translateServerError("今天的公开演示次数已经用完，请明天再来。", "en")).toContain("public demo allowance");
     expect(translateServerError("请先登录管理后台，再开始生成或分析。", "en")).toContain("administrator");
     expect(translateServerError("管理员登录已失效，请重新登录。", "en")).toContain("administrator");
@@ -49,6 +55,7 @@ describe("translateServerError", () => {
   it("translates a failed download while allowing the failure view to preserve unknown details", () => {
     const message = "视频下载不完整，已自动重试 3 次。 视频地址无法访问：404";
     expect(translateServerError(message, "en", { preserveUnknown: true })).toBe("Video download was incomplete. Try again or use a direct video URL.");
+    expect(translateServerError("视频地址无法访问：404", "en")).toContain("could not be accessed");
     expect(translateServerError(message, "zh", { preserveUnknown: true })).toBe(message);
   });
 

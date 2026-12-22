@@ -15,12 +15,14 @@ const ALIASES = new Map([
 export async function frontendResponseHeaders(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const path = decodedPath(request);
   if (privateNamespace(path)) privateHeaders(reply);
-  if (/[\\\u0000-\u001f\u007f]/.test(path) || /\/{2,}|(?:^|\/)\./.test(path)) notFound(reply);
+  if (/[\\\u0000-\u001f\u007f]/.test(path) || /\/{2,}|(?:^|\/)\./.test(path)) {
+    privateHeaders(reply).code(404).send({ error: "没有找到这个地址。" });
+  }
 }
 
 /** Expose two public documents and a separate, non-indexable application shell. */
 export async function registerFrontend(app: FastifyInstance, root = resolve("dist")): Promise<void> {
-  app.setNotFoundHandler((_request, reply) => notFound(reply));
+  let appShellAvailable = false;
 
   for (const [path, destination] of ALIASES) {
     app.get(path, async (request, reply) => {
@@ -38,8 +40,11 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
     for (const path of PUBLIC_PAGES.keys()) {
       app.get(path, async (_request, reply) => privateHeaders(reply).type("text/plain").send("Run npm run dev for the frontend, or npm run build first."));
     }
+    app.setNotFoundHandler((request, reply) => notFound(request, reply, false));
     return;
   }
+  appShellAvailable = true;
+  app.setNotFoundHandler((request, reply) => notFound(request, reply, appShellAvailable));
 
   await app.register(fastifyStatic, {
     root,
@@ -50,6 +55,8 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
       const document = pageDocument(requestPath(request));
       const relativePath = path.replace(/^\/+/, "");
       if (document) return relativePath === document;
+      // Missing pages reuse the private application shell without exposing /app.html.
+      if (relativePath === "app.html") return wantsAppShell(request);
       // Static files must never create another HTML entry or shadow a private route.
       return !privateNamespace(decodedPath(request))
         && !privateNamespace(`/${relativePath}`)
@@ -63,7 +70,7 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
   }
   for (const path of ["/admin", "/admin/", "/jobs/:id", "/jobs/:id/"]) {
     app.get(path, async (request, reply) => {
-      if (pageDocument(requestPath(request)) !== "app.html") return notFound(reply);
+      if (pageDocument(requestPath(request)) !== "app.html") return notFound(request, reply, true);
       return privateHeaders(reply).sendFile("app.html", { cacheControl: false });
     });
   }
@@ -89,6 +96,17 @@ function privateHeaders(reply: FastifyReply): FastifyReply {
   return reply.header("x-robots-tag", PRIVATE_ROBOTS).header("cache-control", "no-store");
 }
 
-function notFound(reply: FastifyReply): FastifyReply {
+function notFound(request: FastifyRequest, reply: FastifyReply, appShellAvailable: boolean): FastifyReply {
+  if (appShellAvailable && wantsAppShell(request)) {
+    return privateHeaders(reply).code(404).sendFile("app.html", { cacheControl: false });
+  }
   return privateHeaders(reply).code(404).send({ error: "没有找到这个地址。" });
+}
+
+function wantsAppShell(request: FastifyRequest): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const path = decodedPath(request);
+  if (/^\/api(?:\/|$)/i.test(path) || /^\/assets(?:\/|$)/i.test(path)) return false;
+  if (/\.[a-z0-9]{1,8}$/i.test(path)) return false;
+  return true;
 }
