@@ -12,6 +12,8 @@ from xml.etree import ElementTree
 
 SITE = "https://koma.yuxino.cn"
 LANGUAGES = {"en": SITE + "/", "zh-CN": SITE + "/zh/", "x-default": SITE + "/"}
+GUIDE_LANGUAGES = {"en": SITE + "/guide/", "zh-CN": SITE + "/zh/guide/", "x-default": SITE + "/guide/"}
+PUBLIC_URLS = {SITE + "/", SITE + "/zh/", SITE + "/guide/", SITE + "/zh/guide/"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 FORBIDDEN_SCHEMA = {"rating", "ratings", "aggregaterating", "ratingvalue", "review", "reviews", "offer", "offers", "jobid", "ownerid", "userid", "inputpath", "transcript", "transcriptsegments", "videourl", "sourceurl"}
 
@@ -181,7 +183,12 @@ def main():
                 asset_paths.add("/" + str(path.relative_to(dist)))
         check(name + ".local-assets-exist", not missing, {"checked": sorted(checked), "missing": missing})
 
-    for relative, language, canonical in [("index.html", "en", SITE + "/"), ("zh/index.html", "zh-CN", SITE + "/zh/")]:
+    for relative, language, canonical, languages in [
+        ("index.html", "en", SITE + "/", LANGUAGES),
+        ("zh/index.html", "zh-CN", SITE + "/zh/", LANGUAGES),
+        ("guide/index.html", "en", SITE + "/guide/", GUIDE_LANGUAGES),
+        ("zh/guide/index.html", "zh-CN", SITE + "/zh/guide/", GUIDE_LANGUAGES)
+    ]:
         file = dist / relative
         check(relative + ".exists", file.is_file())
         if not file.is_file():
@@ -194,10 +201,10 @@ def main():
         check(relative + ".canonical", [link.get("href") for link in doc.rel("canonical")] == [canonical])
         alternatives = doc.rel("alternate")
         actual = [(link.get("hreflang"), link.get("href")) for link in alternatives if link.get("hreflang")]
-        check(relative + ".reciprocal-hreflang", len(actual) == 3 and dict(actual) == LANGUAGES)
+        check(relative + ".reciprocal-hreflang", len(actual) == 3 and dict(actual) == languages)
         other = "zh-CN" if language == "en" else "en"
         labels = {"en": {"english", "en"}, "zh-CN": {"简体中文", "中文", "zh", "zh-cn"}}
-        language_links = [link for link in doc.anchors if urljoin(canonical, link.get("href", "")) == LANGUAGES[other] and (link.get("hreflang") == other or link["text"].lower() in labels[other])]
+        language_links = [link for link in doc.anchors if urljoin(canonical, link.get("href", "")) == languages[other] and (link.get("hreflang") == other or link["text"].lower() in labels[other])]
         check(relative + ".real-language-anchor", bool(language_links))
         check(relative + ".indexable-meta", not any("noindex" in value.lower() for value in doc.meta("robots") + doc.meta("googlebot")))
         images = doc.meta("og:image")
@@ -209,12 +216,16 @@ def main():
             path = local_path(images[0], canonical)
             data = path.read_bytes() if path and path.is_file() else b""
             dimensions = [int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")] if data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR" else []
-            check(relative + ".og-image-512", dimensions == [512, 512], dimensions)
+            check(relative + ".og-image-1200x630", dimensions == [1200, 630], dimensions)
             if path and path.is_file():
                 asset_paths.add("/" + str(path.relative_to(dist)))
-        for property_name in ("og:image:width", "og:image:height"):
-            if doc.meta(property_name):
-                check(relative + "." + property_name, doc.meta(property_name) == ["512"])
+        check(relative + ".og-image-width", doc.meta("og:image:width") == ["1200"])
+        check(relative + ".og-image-height", doc.meta("og:image:height") == ["630"])
+        check(relative + ".twitter-large-image", doc.meta("twitter:card") == ["summary_large_image"])
+        body_text = " ".join("".join(doc.body_text).split())
+        minimum = 1200 if language == "zh-CN" else 1800
+        check(relative + ".crawlable-body", len(body_text) >= minimum, {"bodyTextCharacters": len(body_text), "minimum": minimum})
+        check(relative + ".current-repository", "yuxino-labs/koma" not in file.read_text(encoding="utf-8") and "https://github.com/yuxino/Koma" in file.read_text(encoding="utf-8"))
         parsed_schema = []
         for raw in doc.jsonld:
             try:
@@ -226,6 +237,7 @@ def main():
                 check(relative + ".jsonld-parse", False)
         check(relative + ".jsonld-present-valid", bool(doc.jsonld) and len(parsed_schema) == len(doc.jsonld) and any(schema_types(value) for value in parsed_schema))
         check(relative + ".schema-org-context", bool(parsed_schema) and all(schema_context(value) for value in parsed_schema))
+        check(relative + ".faq-and-howto-schema", {"FAQPage", "HowTo", "SoftwareApplication"} <= set().union(*(schema_types(value) for value in parsed_schema)))
         check(relative + ".no-unproven-schema-or-private-task-fields", not any(schema_problem(value) for value in parsed_schema))
         pages[relative]["schemaTypes"] = sorted(set().union(*(schema_types(value) for value in parsed_schema)))
         assets(doc, canonical, relative)
@@ -249,7 +261,9 @@ def main():
     try:
         tree = ElementTree.parse(sitemap)
         urls = [node.text for node in tree.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-        check("sitemap.only-two-public-urls", tree.getroot().tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset" and len(urls) == 2 and set(urls) == {SITE + "/", SITE + "/zh/"}, urls)
+        lastmods = [node.text for node in tree.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}lastmod")]
+        check("sitemap.public-urls", tree.getroot().tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset" and len(urls) == 4 and set(urls) == PUBLIC_URLS, urls)
+        check("sitemap.lastmod", lastmods == ["2026-12-22"] * 4, lastmods)
     except (OSError, ElementTree.ParseError):
         check("sitemap.valid-xml", False)
 
@@ -293,6 +307,16 @@ def main():
         check("robots.public-and-assets-crawlable", not blocked, blocked)
     except OSError:
         check("robots.exists", False)
+
+    for name in ("llms.txt", "llms-full.txt"):
+        path = dist / name
+        try:
+            text = path.read_text(encoding="utf-8")
+            check(name + ".plain-text", text.startswith("# Koma") and "<html" not in text.lower())
+            check(name + ".public-urls", all(url in text for url in PUBLIC_URLS))
+            check(name + ".current-repository", "https://github.com/yuxino/Koma" in text and "yuxino-labs/koma" not in text)
+        except OSError:
+            check(name + ".exists", False)
 
     failed = [check for check in checks if not check["passed"]]
     report = {"checkedAt": datetime.now(timezone.utc).isoformat(), "dist": str(dist), "passed": not failed, "checksPassed": len(checks) - len(failed), "checksTotal": len(checks), "pages": pages, "checks": checks, "limits": ["Static artifact checks only; no search-engine indexing or ranking claim.", "Stylesheet linkage is checked; visual no-JavaScript layout and HTTP headers need separate browser/HTTP verification.", "Private-data detection checks known schema fields and private route references; it cannot establish arbitrary content provenance."]}

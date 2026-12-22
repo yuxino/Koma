@@ -6,7 +6,7 @@ beforeEach(() => { vi.useFakeTimers({ now: NOW }); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function snapshot(count: number) { return { count, checkedAt: new Date(NOW).toISOString() }; }
-function fetcher(data: unknown = { full_name: "yuxino-labs/koma", stargazers_count: 9 }) {
+function fetcher(data: unknown = { full_name: "yuxino/Koma", stargazers_count: 9 }) {
   return vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data), { status: 200 }));
 }
 
@@ -25,12 +25,12 @@ describe("uncached GitHub star requests", () => {
   });
 
   it("accepts the transferred repository response and requests fresh counts including zero", async () => {
-    const request = fetcher({ full_name: "yuxino-labs/koma", stargazers_count: 0 });
-    request.mockResolvedValueOnce(new Response(JSON.stringify({ full_name: "yuxino-labs/koma", stargazers_count: 7 })));
+    const request = fetcher({ full_name: "yuxino/Koma", stargazers_count: 0 });
+    request.mockResolvedValueOnce(new Response(JSON.stringify({ full_name: "yuxino/Koma", stargazers_count: 7 })));
     expect(await refreshGithubStars({ fetcher: request, now: NOW })).toEqual(snapshot(7));
     expect(await refreshGithubStars({ fetcher: request, now: NOW })).toEqual(snapshot(0));
     expect(request).toHaveBeenCalledTimes(2);
-    for (const call of request.mock.calls) expect(call).toEqual(["https://api.github.com/repos/yuxino-labs/koma", {
+    for (const call of request.mock.calls) expect(call).toEqual(["https://api.github.com/repos/yuxino/Koma", {
       headers: { Accept: "application/vnd.github+json" }, credentials: "omit", cache: "no-store", signal: expect.any(AbortSignal)
     }]);
     expect(vi.getTimerCount()).toBe(0);

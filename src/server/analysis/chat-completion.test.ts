@@ -35,7 +35,7 @@ describe("requestChatCompletion", () => {
     expect(init.headers).toMatchObject({
       Authorization: "Bearer openrouter-secret-key",
       "content-type": "application/json",
-      "HTTP-Referer": "https://github.com/yuxino/koma",
+      "HTTP-Referer": "https://github.com/yuxino/Koma",
       "X-Title": "Koma"
     });
     expect(JSON.parse(String(init.body))).toEqual({

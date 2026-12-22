@@ -1,52 +1,248 @@
-export type PublicLanguage = "en" | "zh";
-export const PUBLIC_ORIGIN = "https://koma.yuxino.cn";
-export const REPOSITORY = "yuxino-labs/koma";
-export const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
+import { copyFor } from "./public-copy.js";
 
-export function publicPath(language: PublicLanguage): string { return language === "zh" ? "/zh/" : "/"; }
+export type PublicLanguage = "en" | "zh";
+export type PublicPage = "home" | "guide";
+export const PUBLIC_ORIGIN = "https://koma.yuxino.cn";
+export const REPOSITORY = "yuxino/Koma";
+export const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
+export const CONTENT_UPDATED = "2026-12-22";
+export const OG_IMAGE = {
+  en: { path: "/koma-og.png", width: 1200, height: 630, alt: "Koma — AI video summaries, transcription, and key frames" },
+  zh: { path: "/koma-og-zh.png", width: 1200, height: 630, alt: "Koma — AI 视频总结、字幕提取与关键帧分析" }
+} as const;
+
+export function publicPath(language: PublicLanguage, page: PublicPage = "home"): string {
+  if (page === "guide") return language === "zh" ? "/zh/guide/" : "/guide/";
+  return language === "zh" ? "/zh/" : "/";
+}
+
 export function publicLanguage(pathname: string): PublicLanguage | undefined {
-  if (pathname === "/") return "en";
-  if (pathname === "/zh/") return "zh";
+  return publicRoute(pathname)?.language;
+}
+
+export function publicRoute(pathname: string): { language: PublicLanguage; page: PublicPage } | undefined {
+  if (pathname === "/") return { language: "en", page: "home" };
+  if (pathname === "/zh/") return { language: "zh", page: "home" };
+  if (pathname === "/guide/") return { language: "en", page: "guide" };
+  if (pathname === "/zh/guide/") return { language: "zh", page: "guide" };
   return undefined;
 }
 
 const descriptions = {
-  en: "Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, and key frames. Revisit the source or export Markdown, SRT, and JSON.",
-  zh: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，生成摘要、可搜索字幕、章节和关键帧。点击结果回看原片，或导出 Markdown、SRT 与 JSON。"
-};
+  home: {
+    en: "Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, and key frames. Revisit the source or export Markdown, SRT, and JSON.",
+    zh: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，生成摘要、可搜索字幕、章节和关键帧。点击结果回看原片，或导出 Markdown、SRT 与 JSON。"
+  },
+  guide: {
+    en: "How to use Koma: sign in with GitHub, upload a video or paste a direct MP4 URL, describe the result, then search subtitles, jump back to the source, and export Markdown, SRT, or JSON.",
+    zh: "如何使用 Koma：通过 GitHub 登录，上传视频或粘贴 MP4 直链，说明需要的结果，然后搜索字幕、回到原片，并导出 Markdown、SRT 或 JSON。"
+  }
+} as const;
+
 const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-export function publicPageTitle(language: PublicLanguage): string {
+export function publicPageTitle(language: PublicLanguage, page: PublicPage = "home"): string {
+  if (page === "guide") return language === "zh" ? "如何使用 Koma — 分析视频、搜索字幕并导出结果" : "How to use Koma — Analyze videos, search subtitles, and export results";
   return language === "zh" ? "Koma — AI 视频总结、字幕提取与关键帧分析" : "Koma — AI Video Summaries, Transcription & Key Frames";
 }
 
-export function pageMetadata(language: PublicLanguage, indexable = true): string {
-  const title = publicPageTitle(language);
+export function pageMetadata(language: PublicLanguage, indexable = true, page: PublicPage = "home"): string {
+  const title = publicPageTitle(language, page);
   const base = `<title data-koma-seo>${escapeHtml(title)}</title>`;
   if (!indexable) return `${base}\n<meta data-koma-seo name="robots" content="noindex, nofollow, noarchive" />`;
-  const url = PUBLIC_ORIGIN + publicPath(language);
+  const url = PUBLIC_ORIGIN + publicPath(language, page);
   const lang = language === "zh" ? "zh-CN" : "en";
-  const image = `${PUBLIC_ORIGIN}/koma-family-logo.png`;
-  const description = descriptions[language];
-  const graph = {
-    "@context": "https://schema.org",
-    "@graph": [
-      { "@type": "WebSite", "@id": `${PUBLIC_ORIGIN}/#website`, name: "Koma", url: `${PUBLIC_ORIGIN}/`, inLanguage: ["en", "zh-CN"] },
-      { "@type": "SoftwareApplication", "@id": `${PUBLIC_ORIGIN}/#application`, name: "Koma", url: `${PUBLIC_ORIGIN}/`, applicationCategory: "MultimediaApplication", operatingSystem: "Web browser", description, sameAs: REPOSITORY_URL },
-      { "@type": "WebPage", "@id": `${url}#webpage`, url, name: title, description, inLanguage: lang, isPartOf: { "@id": `${PUBLIC_ORIGIN}/#website` }, about: { "@id": `${PUBLIC_ORIGIN}/#application` } }
-    ]
-  };
+  const image = OG_IMAGE[language];
+  const imageUrl = PUBLIC_ORIGIN + image.path;
+  const description = descriptions[page][language];
+  const copy = copyFor(language);
+  const homeUrl = PUBLIC_ORIGIN + publicPath(language);
+  const guideUrl = PUBLIC_ORIGIN + publicPath(language, "guide");
+  const graph: Record<string, unknown>[] = [
+    { "@type": "WebSite", "@id": `${PUBLIC_ORIGIN}/#website`, name: "Koma", url: `${PUBLIC_ORIGIN}/`, inLanguage: ["en", "zh-CN"], publisher: { "@id": `${PUBLIC_ORIGIN}/#application` } },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${PUBLIC_ORIGIN}/#application`,
+      name: "Koma",
+      url: `${PUBLIC_ORIGIN}/`,
+      applicationCategory: "MultimediaApplication",
+      operatingSystem: "Web browser",
+      description: descriptions.home[language],
+      inLanguage: ["en", "zh-CN"],
+      featureList: language === "zh"
+        ? ["视频摘要与章节", "可搜索字幕", "关键帧", "回看原片", "自定义字段提取", "导出 Markdown、SRT、JSON、CSV 与 TXT", "自行部署"]
+        : ["Video summaries and chapters", "Searchable subtitles", "Key frames", "Jump back to the source video", "Custom field extraction", "Markdown, SRT, JSON, CSV, and TXT export", "Self-hosting"],
+      softwareHelp: { "@type": "CreativeWork", url: guideUrl },
+      codeRepository: REPOSITORY_URL,
+      sameAs: REPOSITORY_URL,
+      installUrl: `${REPOSITORY_URL}#readme`
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: title,
+      description,
+      inLanguage: lang,
+      dateModified: CONTENT_UPDATED,
+      isPartOf: { "@id": `${PUBLIC_ORIGIN}/#website` },
+      about: { "@id": `${PUBLIC_ORIGIN}/#application` },
+      primaryImageOfPage: { "@type": "ImageObject", url: imageUrl, width: image.width, height: image.height }
+    }
+  ];
+  if (page === "guide") {
+    graph.push({
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Koma", item: homeUrl },
+        { "@type": "ListItem", position: 2, name: copy.guideTitle, item: url }
+      ]
+    });
+    graph.push({
+      "@type": "HowTo",
+      "@id": `${url}#howto`,
+      name: copy.guideTitle,
+      description: copy.guideIntro,
+      inLanguage: lang,
+      step: copy.guideSections.map((step, index) => ({ "@type": "HowToStep", position: index + 1, name: step.title, text: step.text }))
+    });
+  } else {
+    graph.push({
+      "@type": "HowTo",
+      "@id": `${url}#howto`,
+      name: copy.stepsTitle,
+      description: copy.description,
+      inLanguage: lang,
+      step: copy.steps.map((step, index) => ({ "@type": "HowToStep", position: index + 1, name: step.title, text: step.text }))
+    });
+  }
+  graph.push({
+    "@type": "FAQPage",
+    "@id": `${url}#faq`,
+    inLanguage: lang,
+    mainEntity: copy.faq.map(item => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } }))
+  });
   const meta = (name: string, content: string, property = false) => `<meta data-koma-seo ${property ? "property" : "name"}="${name}" content="${escapeHtml(content)}" />`;
+  const hreflang = page === "guide"
+    ? [["en", publicPath("en", "guide")], ["zh-CN", publicPath("zh", "guide")], ["x-default", publicPath("en", "guide")]]
+    : [["en", "/"], ["zh-CN", "/zh/"], ["x-default", "/"]];
   return [base,
     meta("description", description), meta("robots", "index, follow"),
     `<link data-koma-seo rel="canonical" href="${url}" />`,
-    `<link data-koma-seo rel="alternate" hreflang="en" href="${PUBLIC_ORIGIN}/" />`,
-    `<link data-koma-seo rel="alternate" hreflang="zh-CN" href="${PUBLIC_ORIGIN}/zh/" />`,
-    `<link data-koma-seo rel="alternate" hreflang="x-default" href="${PUBLIC_ORIGIN}/" />`,
+    ...hreflang.map(([locale, path]) => `<link data-koma-seo rel="alternate" hreflang="${locale}" href="${PUBLIC_ORIGIN}${path}" />`),
+    `<link data-koma-seo rel="alternate" type="text/plain" title="llms.txt" href="${PUBLIC_ORIGIN}/llms.txt" />`,
     meta("og:type", "website", true), meta("og:site_name", "Koma", true), meta("og:title", title, true), meta("og:description", description, true), meta("og:url", url, true),
     meta("og:locale", language === "zh" ? "zh_CN" : "en_US", true), meta("og:locale:alternate", language === "zh" ? "en_US" : "zh_CN", true),
-    meta("og:image", image, true), meta("og:image:type", "image/png", true), meta("og:image:width", "512", true), meta("og:image:height", "512", true), meta("og:image:alt", language === "zh" ? "Koma 人物标志" : "Koma character logo", true),
-    meta("twitter:card", "summary"), meta("twitter:title", title), meta("twitter:description", description), meta("twitter:image", image), meta("twitter:image:alt", language === "zh" ? "Koma 人物标志" : "Koma character logo"),
-    `<script data-koma-seo type="application/ld+json">${JSON.stringify(graph).replace(/</g, "\\u003c")}</script>`
+    meta("og:image", imageUrl, true), meta("og:image:type", "image/png", true), meta("og:image:width", String(image.width), true), meta("og:image:height", String(image.height), true), meta("og:image:alt", image.alt, true),
+    meta("twitter:card", "summary_large_image"), meta("twitter:title", title), meta("twitter:description", description), meta("twitter:image", imageUrl), meta("twitter:image:alt", image.alt),
+    `<script data-koma-seo type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>`
   ].join("\n");
+}
+
+export function sitemapXml(): string {
+  const pages: Array<{ language: PublicLanguage; page: PublicPage }> = [
+    { language: "en", page: "home" }, { language: "zh", page: "home" },
+    { language: "en", page: "guide" }, { language: "zh", page: "guide" }
+  ];
+  const urls = pages.map(({ language, page }) => {
+    const loc = PUBLIC_ORIGIN + publicPath(language, page);
+    const alternates = (["en", "zh"] as PublicLanguage[]).map(other => {
+      const hreflang = other === "zh" ? "zh-CN" : "en";
+      return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${PUBLIC_ORIGIN}${publicPath(other, page)}" />`;
+    }).join("\n");
+    const fallback = `    <xhtml:link rel="alternate" hreflang="x-default" href="${PUBLIC_ORIGIN}${publicPath("en", page)}" />`;
+    return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${CONTENT_UPDATED}</lastmod>\n${alternates}\n${fallback}\n  </url>`;
+  }).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
+}
+
+export function llmsTxt(): string {
+  return `# Koma
+
+> Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, key frames, and structured data. Jump from a result back to the source, or export Markdown, SRT, JSON, CSV, and TXT.
+
+Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，即可获得摘要、可搜索字幕、章节、关键帧和结构化数据。
+
+## Use Koma
+
+- [English home](${PUBLIC_ORIGIN}/): Product overview, sign-in, use cases, and FAQ
+- [中文首页](${PUBLIC_ORIGIN}/zh/): 产品说明、登录入口、使用场景与常见问题
+- [How to use Koma](${PUBLIC_ORIGIN}/guide/): Step-by-step web workflow
+- [如何使用 Koma](${PUBLIC_ORIGIN}/zh/guide/): 网页分析步骤说明
+
+## Facts
+
+- Web analysis requires GitHub sign-in and reads public profile information only.
+- Inputs: local video upload, or a directly downloadable HTTP(S) MP4 URL, including signed URLs.
+- Not supported: platform pages, share links, and login- or subscription-protected videos.
+- Default limits: 500 MB and 15 minutes, unless the site configures otherwise.
+- Results: summaries, chapters, tags, subtitles, key-frame descriptions, and optional custom fields.
+- Self-hosting needs Node.js 22.13+, GitHub sign-in, and speech and vision providers.
+- Source: ${REPOSITORY_URL}
+
+## Optional
+
+- [Full notes for language models](${PUBLIC_ORIGIN}/llms-full.txt)
+- [English README](${REPOSITORY_URL}/blob/main/README.en.md)
+- [中文 README](${REPOSITORY_URL}/blob/main/README.md)
+`;
+}
+
+export function llmsFullTxt(): string {
+  const en = copyFor("en");
+  const zh = copyFor("zh");
+  const faq = (language: PublicLanguage) => copyFor(language).faq.map(item => `### ${item.question}\n\n${item.answer}`).join("\n\n");
+  const steps = (language: PublicLanguage) => copyFor(language).guideSections.map(step => `- ${step.title}: ${step.text}`).join("\n");
+  return `# Koma
+
+> ${descriptions.home.en}
+
+${descriptions.home.zh}
+
+Canonical site: ${PUBLIC_ORIGIN}/
+Chinese site: ${PUBLIC_ORIGIN}/zh/
+Source repository: ${REPOSITORY_URL}
+Updated: ${CONTENT_UPDATED}
+
+## What Koma does
+
+${en.description}
+
+${zh.description}
+
+Koma generates summaries, chapters, tags, subtitles, and key-frame descriptions. Users can search subtitles, click a result to jump back to the source video, define custom extraction fields, and export Markdown, SRT, JSON, CSV, or TXT.
+
+## How to use the website
+
+${steps("en")}
+
+${steps("zh")}
+
+## Limits and privacy
+
+${en.limitsText}
+
+${en.privacyText}
+
+${zh.limitsText}
+
+${zh.privacyText}
+
+A user's own API key stays in the browser and is not stored on the server or written to logs. The local CLI can run without GitHub sign-in.
+
+## FAQ
+
+${faq("en")}
+
+${faq("zh")}
+
+## Pages
+
+- ${PUBLIC_ORIGIN}/
+- ${PUBLIC_ORIGIN}/zh/
+- ${PUBLIC_ORIGIN}/guide/
+- ${PUBLIC_ORIGIN}/zh/guide/
+- ${PUBLIC_ORIGIN}/llms.txt
+`;
 }

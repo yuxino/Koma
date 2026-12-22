@@ -8,15 +8,18 @@ import { frontendResponseHeaders, PRIVATE_ROBOTS, registerFrontend } from "./fro
 const JOB = "/jobs/00000000-0000-4000-8000-000000000000";
 const PUBLIC_EN = '<!doctype html><html lang="en"><title>Koma video analysis</title><script type="application/ld+json">{"@type":"SoftwareApplication"}</script><main>English product page</main></html>';
 const PUBLIC_ZH = '<!doctype html><html lang="zh-CN"><title>Koma 视频分析</title><main>中文产品页面</main></html>';
+const GUIDE_EN = '<!doctype html><html lang="en"><title>How to use Koma</title><main>English guide</main></html>';
+const GUIDE_ZH = '<!doctype html><html lang="zh-CN"><title>如何使用 Koma</title><main>中文指南</main></html>';
 const PRIVATE_APP = '<!doctype html><html><meta name="robots" content="noindex,nofollow,noarchive"><div id="root"></div><script src="/assets/app.js"></script></html>';
 let directory: string;
 let app: FastifyInstance;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "koma-frontend-test-"));
-  for (const folder of ["zh", "assets", "nested", "api", "admin", "jobs"]) await mkdir(join(directory, folder));
+  for (const folder of ["zh", "guide", "zh/guide", "assets", "nested", "api", "admin", "jobs"]) await mkdir(join(directory, folder), { recursive: true });
   const files: Record<string, string> = {
-    "index.html": PUBLIC_EN, "zh/index.html": PUBLIC_ZH, "app.html": PRIVATE_APP,
+    "index.html": PUBLIC_EN, "zh/index.html": PUBLIC_ZH, "guide/index.html": GUIDE_EN, "zh/guide/index.html": GUIDE_ZH, "app.html": PRIVATE_APP,
+    "llms.txt": "# Koma\n", "llms-full.txt": "# Koma full\n",
     "nested/index.html": "unlisted HTML", "extra.HTML": "unlisted HTML",
     "app.html.gz": "internal document archive", ".hidden": "hidden file",
     "assets/app.js": "console.log('public script');", "assets/app.css": "body{color:#222}",
@@ -43,7 +46,7 @@ afterAll(async () => {
 });
 
 describe("public document routes", () => {
-  it.each([["/", PUBLIC_EN, "en"], ["/zh/", PUBLIC_ZH, "zh-CN"]])("serves only the matching public HTML at %s, including HEAD", async (url, body, language) => {
+  it.each([["/", PUBLIC_EN, "en"], ["/zh/", PUBLIC_ZH, "zh-CN"], ["/guide/", GUIDE_EN, "en"], ["/zh/guide/", GUIDE_ZH, "zh-CN"]])("serves only the matching public HTML at %s, including HEAD", async (url, body, language) => {
     const response = await app.inject({ url });
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe(body);
@@ -59,7 +62,7 @@ describe("public document routes", () => {
     expect(withCookie.body).toBe(body);
   });
 
-  it.each([["/zh", "/zh/"], ["/en", "/"], ["/en/", "/"], ["/index.html", "/"], ["/zh/index.html", "/zh/"]])("redirects the alias %s to %s", async (url, target) => {
+  it.each([["/zh", "/zh/"], ["/en", "/"], ["/en/", "/"], ["/index.html", "/"], ["/zh/index.html", "/zh/"], ["/guide", "/guide/"], ["/zh/guide", "/zh/guide/"], ["/guide/index.html", "/guide/"], ["/zh/guide/index.html", "/zh/guide/"]])("redirects the alias %s to %s", async (url, target) => {
     for (const method of ["GET", "HEAD"] as const) {
       const response = await app.inject({ method, url: `${url}?auth=expired` });
       expect(response.statusCode).toBe(308);
@@ -68,7 +71,7 @@ describe("public document routes", () => {
     }
   });
 
-  it.each(["/assets/app.js", "/assets/app.css", "/logo.png", "/robots.txt", "/sitemap.xml"])("keeps public assets and crawler files available at %s", async url => {
+  it.each(["/assets/app.js", "/assets/app.css", "/logo.png", "/robots.txt", "/sitemap.xml", "/llms.txt", "/llms-full.txt"])("keeps public assets and crawler files available at %s", async url => {
     const response = await app.inject({ url });
     expect(response.statusCode).toBe(200);
     expect(response.headers["x-robots-tag"]).toBeUndefined();
