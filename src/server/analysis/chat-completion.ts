@@ -77,7 +77,7 @@ export async function requestChatCompletion({
       Authorization: `Bearer ${provider.apiKey}`,
       "content-type": "application/json",
       ...(provider.provider === "openrouter"
-        ? { "HTTP-Referer": "https://github.com/yuxino/koma", "X-Title": "Koma" }
+        ? { "HTTP-Referer": "https://github.com/yuxino/Koma", "X-Title": "Koma" }
         : {})
     },
     body: JSON.stringify(buildChatCompletionBody({ provider, userContent, temperature, maxTokens })),

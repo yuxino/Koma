@@ -7,10 +7,10 @@ describe("GitHub star entry", () => {
     const fetcher = vi.spyOn(globalThis, "fetch");
     try {
       const html = renderToStaticMarkup(<GithubStarLink language="zh" />);
-      expect(html).toContain('href="https://github.com/yuxino-labs/koma"');
-      expect(html).toContain('aria-label="在 GitHub 上为 Koma 点 Star，298 个 Star"');
-      expect(html).toContain('class="github-star-count" aria-hidden="true">298</span>');
-      expect(html).toContain("2026-11-04 11:58:33 UTC");
+      expect(html).toContain('href="https://github.com/yuxino/Koma"');
+      expect(html).toContain('aria-label="在 GitHub 上为 Koma 点 Star，299 个 Star"');
+      expect(html).toContain('class="github-star-count" aria-hidden="true">299</span>');
+      expect(html).toContain("2026-12-22 06:38:35 UTC");
       expect(fetcher).not.toHaveBeenCalled();
     } finally { fetcher.mockRestore(); }
   });

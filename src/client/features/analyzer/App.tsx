@@ -577,6 +577,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [busy, setBusy] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [sourceIssue, setSourceIssue] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showProviders, setShowProviders] = useState(false);
@@ -644,7 +645,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const maxMegabytes = Math.max(1, Math.round((serviceInfo?.limits?.maxUploadBytes || 500 * 1024 * 1024) / 1024 / 1024));
   const fileHint = language === "zh" ? `MP4、MOV、WebM · 最长 ${maxMinutes} 分钟 / ${maxMegabytes} MB` : `MP4, MOV, WebM · up to ${maxMinutes} min / ${maxMegabytes} MB`;
   const demoMode = Boolean(serviceInfo?.mock?.asr || serviceInfo?.mock?.vision || serviceInfo?.mock?.analysis);
-  const sourceError = error === t.missingFile || error === t.missingUrl;
+  const sourceError = sourceIssue && Boolean(error);
   const composedInstruction = effectiveAnalysisInstruction(instruction, suggestionIds, language);
   const suggestionInstructionLength = effectiveAnalysisInstruction("", suggestionIds, language).length;
   const instructionLimit = Math.max(0, MAX_ANALYSIS_INSTRUCTION_CHARS - suggestionInstructionLength - (suggestionInstructionLength ? 2 : 0));
@@ -879,7 +880,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const navigationRevision = jobNavigationRevisionRef.current + 1;
     jobNavigationRevisionRef.current = navigationRevision;
     const isCurrent = currentWorkspaceRequest();
-    setBusy(true); setError(""); setJob(null); setUploadPercent(null); setSchemaOutcome("idle");
+    setBusy(true); setError(""); setSourceIssue(false); setJob(null); setUploadPercent(null); setSchemaOutcome("idle");
     try {
       if (composedInstruction.length > MAX_ANALYSIS_INSTRUCTION_CHARS) throw new Error(t.requestTooLong);
       const parsedOutputSchema = parseOutputSchema(outputSchema, t.invalidSchema);
@@ -917,10 +918,16 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       if (!isCurrent()) return;
       const message = submitError instanceof Error ? submitError.message : String(submitError);
       const clientMessage = message === t.missingFile || message === t.missingUrl || message === t.invalidSchema || message === t.requestTooLong;
+      const sourceFailure = message === t.missingFile || message === t.missingUrl || submitError instanceof VideoInputError;
+      setSourceIssue(sourceFailure);
       setError(clientMessage ? message : translateServerError(message, language));
       if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus();
       if (message === t.missingFile) dropZoneRef.current?.focus();
-      window.requestAnimationFrame(() => document.getElementById("analysis-form-error")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      window.requestAnimationFrame(() => {
+        const field = message === t.missingFile ? dropZoneRef.current : sourceFailure ? urlInputRef.current : null;
+        field?.scrollIntoView({ block: "center", behavior: "smooth" });
+        document.getElementById("analysis-form-error")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
     } finally {
       if (isCurrent()) {
         setBusy(false);
@@ -1037,7 +1044,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   }, [job, mode]);
   // 点 Logo 回到首页只离开当前视图；永久任务继续处理并保留。
   function goHome() { leaveJob(); }
-  function selectFile(nextFile: File | undefined) { if (!nextFile) return; setFile(nextFile); setError(""); }
+  function selectFile(nextFile: File | undefined) { if (!nextFile) return; setFile(nextFile); setError(""); setSourceIssue(false); }
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.currentTarget.files?.[0];
     // A repeated selection of the same file must dispatch another change event.
@@ -1214,13 +1221,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
           <div className="workbench-source">
             <h2 id="video-source-heading" className="workbench-section-label">{t.sourceLabel}</h2>
             <div className="mode-switch" role="group" aria-label={t.sourceLabel}>
-              <button className={mode === "upload" ? "selected" : ""} type="button" aria-pressed={mode === "upload"} onClick={() => setMode("upload")}><Glyph name="upload" size={16} />{t.upload}</button>
-              <button className={mode === "url" ? "selected" : ""} type="button" aria-pressed={mode === "url"} onClick={() => setMode("url")}><Glyph name="link" size={16} />{t.videoUrl}</button>
+              <button className={mode === "upload" ? "selected" : ""} type="button" aria-pressed={mode === "upload"} onClick={() => { setMode("upload"); if (sourceIssue) { setError(""); setSourceIssue(false); } }}><Glyph name="upload" size={16} />{t.upload}</button>
+              <button className={mode === "url" ? "selected" : ""} type="button" aria-pressed={mode === "url"} onClick={() => { setMode("url"); if (sourceIssue) { setError(""); setSourceIssue(false); } }}><Glyph name="link" size={16} />{t.videoUrl}</button>
             </div>
-            {mode === "upload" ? <div ref={dropZoneRef} className={`drop-zone ${file ? "has-file" : ""}`} onClick={() => fileInputRef.current?.click()} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]); }} role="button" tabIndex={0} aria-invalid={error === t.missingFile} aria-describedby={error === t.missingFile ? "analysis-form-error" : undefined} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInputRef.current?.click(); } }}>
+            {mode === "upload" ? <div ref={dropZoneRef} className={`drop-zone ${file ? "has-file" : ""}`} onClick={() => fileInputRef.current?.click()} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]); }} role="button" tabIndex={0} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInputRef.current?.click(); } }}>
               <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={chooseFile} />
               <span className="drop-icon"><Glyph name="upload" size={22} /></span><strong>{file ? file.name : t.drop}</strong><small>{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · ${t.ready}` : fileHint}</small>
-            </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder={t.urlPlaceholder} aria-invalid={error === t.missingUrl} aria-describedby={error === t.missingUrl ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
+            </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => { setUrl(event.target.value); if (sourceIssue) { setError(""); setSourceIssue(false); } }} placeholder={t.urlPlaceholder} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
             {sourceError && <p id="analysis-form-error" className="form-error" role="alert">{error}</p>}
           </div>
           <section className="workbench-analysis" aria-labelledby="analysis-mode-heading">

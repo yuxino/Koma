@@ -3,8 +3,8 @@ import { REPOSITORY } from "./public-site.js";
 export interface StarSnapshot { readonly count: number; readonly checkedAt: string }
 
 export const GITHUB_STAR_SNAPSHOT: StarSnapshot = Object.freeze({
-  count: 298,
-  checkedAt: "2026-11-04T11:58:33Z"
+  count: 299,
+  checkedAt: "2026-12-22T06:38:35Z"
 });
 
 const REQUEST_TIMEOUT_MS = 5_000;
