@@ -157,7 +157,8 @@ const copy = {
     missingFile: "Choose a video first.",
     missingUrl: "Paste a direct MP4 URL first.",
     startFailed: "Could not start the analysis.",
-    jobMissing: "This analysis could not be found. It may have been deleted, or it belongs to another account.",
+    jobMissingTitle: "This analysis could not be found.",
+    jobMissing: "It may have been deleted, or it belongs to another account.",
     jobPrivate: "This analysis is private or no longer available. Sign in with the GitHub account that owns it.",
     pageMissing: "This page could not be found.",
     pageMissingText: "The address may be mistyped, or the page may have moved. You can return home and start a new analysis.",
@@ -346,7 +347,8 @@ const copy = {
     missingFile: "请先选择一个视频",
     missingUrl: "先粘贴一个 MP4 视频直链",
     startFailed: "没有成功开始分析",
-    jobMissing: "找不到这次分析。它可能已删除，或属于另一个账号。",
+    jobMissingTitle: "找不到这次分析",
+    jobMissing: "它可能已删除，或属于另一个账号。",
     jobPrivate: "这次分析是私人记录，或已经不可用。请使用拥有它的 GitHub 账号登录。",
     pageMissing: "没有找到这个页面",
     pageMissingText: "地址可能写错了，或页面已经移动。你可以回到首页，开始一次新的分析。",
@@ -542,6 +544,36 @@ function Glyph({ name, size = 18 }: { name: GlyphName; size?: number }) {
     settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" /></>
   };
   return <svg className="glyph" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>;
+}
+
+function revealFormError(field: HTMLElement | null) {
+  const headerBottom = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+  const error = document.getElementById("analysis-form-error");
+  const boxes = [field, error].filter((element): element is HTMLElement => Boolean(element)).map(element => element.getBoundingClientRect());
+  if (!boxes.length) return;
+  const top = headerBottom + 8;
+  const bottom = window.innerHeight - 8;
+  const visibleTop = Math.min(...boxes.map(box => box.top));
+  const visibleBottom = Math.max(...boxes.map(box => box.bottom));
+  const intro = document.querySelector(".compose-intro p")?.getBoundingClientRect();
+  const fieldAndErrorVisible = visibleTop >= top && visibleBottom <= bottom;
+  const introFullyVisible = !intro || (intro.top >= top && intro.bottom <= bottom);
+  if (fieldAndErrorVisible && introFullyVisible) return;
+  if (intro && visibleBottom - intro.top <= bottom - top) {
+    window.scrollBy({ top: intro.top - top, behavior: "smooth" });
+    return;
+  }
+  if (fieldAndErrorVisible) return;
+  let delta = visibleTop < top ? visibleTop - top : visibleBottom - bottom;
+  if (intro) {
+    const introTop = intro.top - delta;
+    const introBottom = intro.bottom - delta;
+    if (introTop < headerBottom && introBottom > headerBottom) {
+      const hideIntro = intro.bottom - headerBottom;
+      if (visibleTop - hideIntro >= top && visibleBottom - hideIntro <= bottom) delta = hideIntro;
+    }
+  }
+  if (delta !== 0) window.scrollBy({ top: delta, behavior: "smooth" });
 }
 
 function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
@@ -921,12 +953,11 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       const sourceFailure = message === t.missingFile || message === t.missingUrl || submitError instanceof VideoInputError;
       setSourceIssue(sourceFailure);
       setError(clientMessage ? message : translateServerError(message, language));
-      if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus();
-      if (message === t.missingFile) dropZoneRef.current?.focus();
+      if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus({ preventScroll: true });
+      if (message === t.missingFile) dropZoneRef.current?.focus({ preventScroll: true });
       window.requestAnimationFrame(() => {
         const field = message === t.missingFile ? dropZoneRef.current : sourceFailure ? urlInputRef.current : null;
-        field?.scrollIntoView({ block: "center", behavior: "smooth" });
-        document.getElementById("analysis-form-error")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        revealFormError(field);
       });
     } finally {
       if (isCurrent()) {
@@ -1212,7 +1243,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       {!unknownPage && authenticated && !job && showHistory && <WorkspaceLibrary key={accountId} language={language} onOpen={openHistoryJob} onDelete={deleteOwnedJob} onNew={goHome} onUnauthorized={auth.expire} legacyJobCount={auth.session?.legacyJobCount || 0} onClaimed={auth.refresh} />}
       {!unknownPage && authenticated && !job && showProviders && accountId && <UserProviders language={language} accountId={accountId} onUnauthorized={auth.expire} />}
       {!unknownPage && authenticated && jobRoute && !job && !error && <div className="session-loading" role="status"><span>{t.openingJob}</span></div>}
-      {!unknownPage && authenticated && jobRoute && !job && error && <section className="missing-page" aria-labelledby="missing-job-title"><h1 id="missing-job-title">{t.jobMissing}</h1><p>{error}</p><button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
+      {!unknownPage && authenticated && jobRoute && !job && error && <section className="missing-page" aria-labelledby="missing-job-title"><h1 id="missing-job-title">{t.jobMissingTitle}</h1>{error !== t.jobMissingTitle && <p>{error}</p>}<button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
       {!unknownPage && authenticated && !jobRoute && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
         <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "选择视频即可开始。分析要求可以留空，结果会保存在「我的视频」中。" : "Choose a video to start. The analysis request is optional. Results are saved in My videos."}</p></div></header>
         {demoMode && <p className="demo-mode-banner" role="status">{t.mockBanner}</p>}

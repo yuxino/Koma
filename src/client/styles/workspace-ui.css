@@ -158,6 +158,7 @@
 .app-shell.companion-ui.workspace-ui .info-modal .modal-muted { flex: 0 0 auto; }
 .app-shell.companion-ui.workspace-ui .info-modal > .primary-button { margin-top: 8px; }
 .app-shell.companion-ui.workspace-ui .workbench-source .form-error { margin: 10px 0 0; }
+.app-shell.companion-ui.workspace-ui .workbench-source :is(.drop-zone, .url-field, .form-error) { scroll-margin-top: calc(var(--companion-header-height) + 12px); scroll-margin-bottom: 12px; }
 .app-shell.companion-ui.workspace-ui a.brand-lockup { color: inherit; text-decoration: none; }
 .app-shell.companion-ui.workspace-ui .welcome-guide-link { margin: 12px 0 0; }
 .app-shell.companion-ui.workspace-ui .welcome-guide-link a { color: var(--ink); font-size: 14px; text-underline-offset: 3px; }
