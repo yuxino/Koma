@@ -374,7 +374,7 @@ export function createTabStatusController(environment: TabStatusEnvironment): Ta
 
 export function startForegroundPolling(options: {
   poll: () => void;
-  intervalMs: number;
+  intervalMs: number | (() => number);
   window: Window;
   document: Document;
   immediate?: boolean;
@@ -385,7 +385,7 @@ export function startForegroundPolling(options: {
     timer = win.setTimeout(() => {
       poll();
       schedule();
-    }, intervalMs);
+    }, typeof intervalMs === "function" ? intervalMs() : intervalMs);
   };
   if (options.immediate !== false) poll();
   schedule();

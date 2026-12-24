@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import multipart from "@fastify/multipart";
 import { config } from "./config/config.js";
+import { findWorkspaceMoments, normalizeWorkspaceQuery, WORKSPACE_SEARCH_LIMIT, type WorkspaceSearchHit } from "./shared/workspace-search.js";
 import { createJob, deleteJob, getJobAbortSignal, loadJob, serializeJob, updateJob, type Job } from "./application/jobs.js";
 import { getTempAudio } from "./media/temp-audio.js";
 import { enqueueAnalysis } from "./application/pipeline.js";
@@ -28,7 +29,7 @@ import {
   isAdminSession,
   revokeAdminSession
 } from "./auth/admin-auth.js";
-import { databaseDriver, initializeDatabase, listAdminAccounts, listAdminJobHistory, claimLegacyJobs, listAccountJobHistory, listLegacyJobHistory, readAccount, readJobAccount, readJobSource, markInterruptedJobs, type AdminJobHistoryRecord, type JobHistoryRecord } from "./persistence/database.js";
+import { databaseDriver, initializeDatabase, listAdminAccounts, listAdminJobHistory, claimLegacyJobs, listAccountJobHistory, listAccountSearchPage, listLegacyJobHistory, readAccount, readJobAccount, readJobSource, markInterruptedJobs, type AdminJobHistoryRecord, type AccountJobHistoryRecord, type JobHistoryRecord } from "./persistence/database.js";
 import { getRuntimeProviders, getSafeProviderSettings, initializeProviderSettings, resetProviderSettings, updateProviderSettings } from "./analysis/provider-runtime.js";
 import { getPublicProviderCatalog, resolveProvidersFromByok } from "./analysis/account-providers.js";
 import { scrubSecrets } from "./analysis/secret-scrub.js";
@@ -232,6 +233,39 @@ app.get("/api/my/jobs", async (request, reply) => {
   if (!user) return;
   const jobs = await Promise.all((await listAccountJobHistory(user.id, 200)).map(accountHistoryRecord));
   return reply.header("cache-control", "no-store").send({ jobs });
+});
+
+const runningWorkspaceSearches = new Set<string>();
+// Read-only POST keeps a user's private search words out of URLs and request logs.
+app.post("/api/my/jobs/search", { bodyLimit: 2048 }, async (request: FastifyRequest<{ Body: { query?: unknown } }>, reply) => {
+  reply.header("cache-control", "no-store");
+  if (!viewerMutationHeader(request)) return reply.code(403).send({ error: "用户请求校验失败。" });
+  const user = await requireAccount(request, reply);
+  if (!user) return;
+  const query = normalizeWorkspaceQuery(request.body?.query);
+  if (!query) return reply.code(400).send({ error: "请输入 1–120 个字符的搜索词。" });
+  if (runningWorkspaceSearches.has(user.id)) return reply.code(429).send({ error: "搜索正在进行，请稍后重试。" });
+  runningWorkspaceSearches.add(user.id);
+  try {
+    const matches: WorkspaceSearchHit[] = [];
+    const seen = new Set<string>();
+    const pageSize = 20;
+    let scanned = 0;
+    for (let offset = 0; offset < WORKSPACE_SEARCH_LIMIT && matches.length < 50; offset += pageSize) {
+      if (request.raw.aborted || reply.raw.destroyed) break;
+      const rows = await listAccountSearchPage(user.id, offset, pageSize);
+      scanned += rows.length;
+      for (const row of rows) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        const hit = findWorkspaceMoments(row, query);
+        if (hit) matches.push(hit);
+        if (matches.length === 50) break;
+      }
+      if (rows.length < pageSize) break;
+    }
+    return reply.send({ matches, scanned, limited: scanned >= WORKSPACE_SEARCH_LIMIT || matches.length >= 50 });
+  } finally { runningWorkspaceSearches.delete(user.id); }
 });
 
 app.get("/api/my/jobs/legacy", async (request, reply) => {
@@ -564,15 +598,17 @@ async function canRetryJob(job: Job): Promise<boolean> {
   }
 }
 
-async function accountHistoryRecord(record: JobHistoryRecord) {
-  const job = await loadJob(record.id);
+async function accountHistoryRecord(record: AccountJobHistoryRecord) {
+  // Only failed jobs may need a retained-source probe; do not populate the
+  // process cache with complete results merely to render the library.
+  const job = record.status === "failed" ? await loadJob(record.id) : undefined;
   return {
     ...publicHistoryRecord(record),
-    title: record.status === "done" ? job?.result?.title?.trim() || record.title : record.title,
+    title: record.status === "done" ? record.resultTitle?.trim() || record.title : record.title,
     sourceTitle: record.title,
     retryable: Boolean(job && await canRetryJob(job)),
-    summary: job?.result?.summary || null,
-    durationMs: job?.result?.durationMs || null
+    summary: record.resultSummary || null,
+    durationMs: record.durationMs || null
   };
 }
 

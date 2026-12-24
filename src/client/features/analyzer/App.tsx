@@ -32,7 +32,7 @@ import { Icon } from "../../shared/Icon.js";
 import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSession } from "./workspace-access.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { useGithubSession } from "./github-session.js";
-import { downloadText, resultToMarkdown, transcriptMatches } from "./workspace-utils.js";
+import { downloadText, resultToMarkdown, transcriptMatches, momentOffset } from "./workspace-utils.js";
 import { SubtitleToolbar } from "./SubtitleToolbar.js";
 import { defaultSubtitleLanguageForBrowser, storeSubtitleLanguage, type SubtitleLanguage } from "../../shared/subtitle-language.js";
 import { cuesToSrt, cuesToVtt, originalCues, type SubtitleCue } from "../../../server/shared/subtitles.js";
@@ -588,7 +588,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     if (typeof window === "undefined") return "/";
     const localizedJob = window.location.pathname.match(/^\/zh\/jobs\/([a-f0-9-]{20,64})\/?$/i);
     if (localizedJob) {
-      window.history.replaceState({}, "", `/jobs/${localizedJob[1]}`);
+      window.history.replaceState({}, "", `/jobs/${localizedJob[1]}${window.location.search}`);
       return `/jobs/${localizedJob[1]}`;
     }
     return window.location.pathname;
@@ -604,6 +604,16 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [initialAnalysisConfig] = useState(() => loadAnalysisConfig({ getItem: () => null, setItem: () => undefined }));
   const [mode, setMode] = useState<"upload" | "url">("upload");
   const [file, setFile] = useState<File | null>(null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState("");
+  const [fileDuration, setFileDuration] = useState<number | null>(null);
+  const [filePreviewUnavailable, setFilePreviewUnavailable] = useState(false);
+  useEffect(() => {
+    setFileDuration(null); setFilePreviewUnavailable(false);
+    if (!file) { setFilePreviewUrl(""); return; }
+    const objectUrl = URL.createObjectURL(file);
+    setFilePreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
   const [url, setUrl] = useState("");
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
@@ -760,7 +770,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     const syncJobRoute = async () => {
       const localizedJob = window.location.pathname.match(/^\/zh\/jobs\/([a-f0-9-]{20,64})\/?$/i);
       if (localizedJob) {
-        window.history.replaceState({}, "", `/jobs/${localizedJob[1]}`);
+        window.history.replaceState({}, "", `/jobs/${localizedJob[1]}${window.location.search}`);
       }
       setPathname(window.location.pathname);
       const routeLanguage = publicLanguage(window.location.pathname);
@@ -918,6 +928,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       const parsedOutputSchema = parseOutputSchema(outputSchema, t.invalidSchema);
       if (mode === "upload") {
         if (!file) throw new Error(t.missingFile);
+        const validation = sourceFileValidation(file, fileDuration);
+        if (validation) { setSourceIssue(true); setError(validation); return; }
         const jobId = await uploadWithProgress(file, parsedOutputSchema, isCurrent);
         if (!isCurrent()) return;
         const jobResponse = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
@@ -1014,10 +1026,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     finally { if (isCurrent()) setBusy(false); }
   }
 
-  function openHistoryJob(id: string) {
-    const path = `/jobs/${id}`;
+  function openHistoryJob(id: string, atMs?: number) {
+    const path = `/jobs/${id}${typeof atMs === "number" && Number.isFinite(atMs) && atMs >= 0 ? `?t=${Math.round(atMs)}` : ""}`;
     setShowHistory(false);
-    if (window.location.pathname !== path) window.history.pushState({}, "", path);
+    if (window.location.pathname + window.location.search !== path) window.history.pushState({}, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -1075,7 +1087,20 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   }, [job, mode]);
   // 点 Logo 回到首页只离开当前视图；永久任务继续处理并保留。
   function goHome() { leaveJob(); }
-  function selectFile(nextFile: File | undefined) { if (!nextFile) return; setFile(nextFile); setError(""); setSourceIssue(false); }
+  function sourceFileValidation(nextFile: File, duration?: number | null): string {
+    const maxBytes = serviceInfo?.limits?.maxUploadBytes;
+    const maxSeconds = serviceInfo?.limits?.maxDurationSeconds;
+    if (nextFile.size <= 0) return language === "zh" ? "这个文件为空，请选择一个视频。" : "This file is empty. Choose a video.";
+    if (maxBytes && nextFile.size > maxBytes) return language === "zh" ? `文件超过 ${maxMegabytes} MB 上传限制，请选择较小的视频。` : `File exceeds the ${maxMegabytes} MB limit. Choose a smaller video.`;
+    if (maxSeconds && typeof duration === "number" && Number.isFinite(duration) && duration > maxSeconds + 0.05) return language === "zh" ? `视频超过 ${maxMinutes} 分钟限制，请先剪短视频。` : `Video exceeds the ${maxMinutes} minute limit. Choose a shorter video.`;
+    return "";
+  }
+  function selectFile(nextFile: File | undefined) {
+    if (!nextFile || busy) return;
+    const validation = sourceFileValidation(nextFile);
+    setFile(validation ? null : nextFile);
+    setFileDuration(null); setError(validation); setSourceIssue(Boolean(validation));
+  }
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.currentTarget.files?.[0];
     // A repeated selection of the same file must dispatch another change event.
@@ -1257,8 +1282,17 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
             </div>
             {mode === "upload" ? <div ref={dropZoneRef} className={`drop-zone ${file ? "has-file" : ""}`} onClick={() => fileInputRef.current?.click()} onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => { event.preventDefault(); selectFile(event.dataTransfer.files?.[0]); }} role="button" tabIndex={0} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInputRef.current?.click(); } }}>
               <input ref={fileInputRef} type="file" accept="video/*" hidden onChange={chooseFile} />
-              <span className="drop-icon"><Glyph name="upload" size={22} /></span><strong>{file ? file.name : t.drop}</strong><small>{file ? `${(file.size / 1024 / 1024).toFixed(1)} MB · ${t.ready}` : fileHint}</small>
+              <span className="drop-icon"><Glyph name="upload" size={file ? 18 : 22} /></span><span className="drop-file-details"><strong>{file ? file.name : t.drop}</strong><small>{file ? `${formatBytes(file.size)} · ${language === "zh" ? "点击替换视频" : "Choose a different video"}` : fileHint}</small></span>
             </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => { setUrl(event.target.value); if (sourceIssue) { setError(""); setSourceIssue(false); } }} placeholder={t.urlPlaceholder} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
+            {mode === "upload" && file && filePreviewUrl && <section className="video-source-preview" aria-label={language === "zh" ? "本地视频预览" : "Local video preview"}>
+              {filePreviewUnavailable ? <p role="status">{language === "zh" ? "浏览器不能预览这个格式，但你仍可尝试分析。" : "This browser cannot preview the format. You can still try analyzing it."}</p> : <video src={filePreviewUrl} controls muted playsInline preload="auto" onError={() => setFilePreviewUnavailable(true)} onLoadedMetadata={event => {
+                const duration = event.currentTarget.duration;
+                setFileDuration(Number.isFinite(duration) ? duration : null);
+                const validation = sourceFileValidation(file, duration);
+                setError(validation); setSourceIssue(Boolean(validation));
+              }} />}
+              <footer><span>{fileDuration === null ? (language === "zh" ? "尚未上传" : "Not uploaded yet") : `${formatTime(fileDuration * 1000)} · ${language === "zh" ? "尚未上传" : "Not uploaded yet"}`}</span><button type="button" className="text-button" disabled={busy} onClick={() => { setFile(null); setError(""); setSourceIssue(false); }}>{language === "zh" ? "移除视频" : "Remove video"}</button></footer>
+            </section>}
             {sourceError && <p id="analysis-form-error" className="form-error" role="alert">{error}</p>}
           </div>
           <section className="workbench-analysis" aria-labelledby="analysis-mode-heading">
@@ -1290,13 +1324,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
             <div className="config-memory"><span><i aria-hidden="true" />{configNotice || t.configAutosaved}</span><div><button type="button" disabled={generatingSchema} onClick={saveCurrentAsDefault}>{t.saveDefault}</button><button type="button" disabled={generatingSchema || !defaultConfig} onClick={restoreSavedDefault}>{t.restoreDefault}</button></div></div>
             {hasLegacyDraft && !instruction && !suggestionIds.length && !outputSchema && <button className="legacy-draft-button" type="button" disabled={generatingSchema || busy} onClick={importLegacyDraft}>{language === "zh" ? "载入此浏览器的旧版分析草稿" : "Load this browser’s older analysis draft"} <Icon name="arrow-up-right" size={15} /></button>}
           </section>
-          <div className="capture-foot"><span><i />{t.temporary}</span><button className="primary-button" type="submit" disabled={busy || generatingSchema}>{busy ? (uploadPercent !== null ? `${t.uploading} ${uploadPercent}%` : t.starting) : t.start}<Glyph name="arrow" size={17} /></button></div>
+          <div className="capture-foot"><span><i />{t.temporary}</span><button className="primary-button" type="submit" disabled={busy || generatingSchema || (mode === "upload" && Boolean(file && sourceFileValidation(file, fileDuration)))}>{busy ? (uploadPercent !== null ? `${t.uploading} ${uploadPercent}%` : t.starting) : t.start}<Glyph name="arrow" size={17} /></button></div>
           {uploadPercent !== null && <div className="upload-track" aria-label={`${t.uploadProgress}: ${uploadPercent}%`}><span style={{ width: `${uploadPercent}%` }} /></div>}
           {error && !sourceError && <p id="analysis-form-error" className="form-error" role="alert">{error}</p>}
         </form>
       </section>}
       {!unknownPage && job && !hasResult && <ProgressView job={job} progress={progress} error={error} onClear={leaveJob} onRetry={retryAnalysis} retrying={busy} language={language} />}
-      {!unknownPage && hasResult && <ResultView job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} onSubtitleStatus={(status) => { setTranslatingSubtitles(status.translating); setSubtitleOutcome(status.outcome); }} />}
+      {!unknownPage && hasResult && <ResultView key={job.id} job={job} onRestart={restartAnalysis} onDelete={deleteOwnedJob} language={language} byok={currentByok()} onSubtitleStatus={(status) => { setTranslatingSubtitles(status.translating); setSubtitleOutcome(status.outcome); }} />}
     </main>
     {showAdvancedSettings && <AdvancedSettingsDialog language={language} outputSchema={editorInitialSchema} fieldDescriptions={editorInitialFieldDescriptions} initialView={schemaDialogInitialView} returnFocusRef={schemaDialogReturnFocusRef} onCancel={() => setShowAdvancedSettings(false)} onApply={(next) => {
       setOutputSchema(next.outputSchema);
@@ -1333,8 +1367,12 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const onSubtitleStatusRef = useRef(onSubtitleStatus);
   onSubtitleStatusRef.current = onSubtitleStatus;
   const t = copy[language]; const result = job.result as AnalysisResult;
-  const [selectedFrame, setSelectedFrame] = useState(0); const [currentMs, setCurrentMs] = useState(0); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
-  const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
+  const initialMoment = momentOffset(typeof window === "undefined" ? "" : window.location.search, result.durationMs);
+  const pendingSeek = useRef<{ atMs: number; play: boolean } | null>(initialMoment ? { atMs: initialMoment, play: false } : null);
+  const [selectedFrame, setSelectedFrame] = useState(() => frameIndexAtTime(result.frames, initialMoment)); const [currentMs, setCurrentMs] = useState(initialMoment); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
+  const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>("original");
+  const [translationTarget, setTranslationTarget] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
+  const [translationRevision, setTranslationRevision] = useState(0);
   const [bilingual, setBilingual] = useState(false);
   const [displayCues, setDisplayCues] = useState<SubtitleCue[]>(() => originalCues(result.transcript || []));
   const [translating, setTranslating] = useState(false);
@@ -1343,11 +1381,12 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const selected = result.frames[selectedFrame] || result.frames[0];
   const [previewFrame, setPreviewFrame] = useState<Frame | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
-  const [matchCursor, setMatchCursor] = useState(0);
+  const [matchCursor, setMatchCursor] = useState(-1);
   const [resultNotice, setResultNotice] = useState("");
   const transcriptRefs = useRef(new Map<number, HTMLButtonElement>());
   const matchingLines = useMemo(() => transcriptMatches(displayCues, transcriptQuery), [displayCues, transcriptQuery]);
-  useEffect(() => { setMatchCursor(0); }, [transcriptQuery]);
+  const matchingLineSet = useMemo(() => new Set(matchingLines), [matchingLines]);
+  useEffect(() => { setMatchCursor(-1); }, [transcriptQuery, displayCues]);
   useEffect(() => { setShowSubtitles(!result.hasSubtitles && displayCues.length > 0); }, [result.hasSubtitles, displayCues.length]);
   useEffect(() => {
     const original = originalCues(result.transcript || []);
@@ -1378,7 +1417,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
       onSubtitleStatusRef.current?.({ translating: false, outcome: "failed" });
     }).finally(() => { if (!controller.signal.aborted) setTranslating(false); });
     return () => { controller.abort(); onSubtitleStatusRef.current?.({ translating: false, outcome: "idle" }); };
-  }, [job.id, subtitleLanguage, result.transcript, language, JSON.stringify(byok ?? null)]);
+  }, [job.id, subtitleLanguage, result.transcript, translationRevision, JSON.stringify(byok ?? null)]);
   useEffect(() => {
     if (!displayCues.length) { setTrackUrl(""); return undefined; }
     const url = URL.createObjectURL(new Blob([cuesToVtt(displayCues, { bilingual, language: subtitleLanguage })], { type: "text/vtt" }));
@@ -1387,12 +1426,12 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   }, [displayCues, bilingual, subtitleLanguage]);
   const activeSubtitle = showSubtitles ? displayCues.find((line) => currentMs >= line.startMs && currentMs < line.endMs) : null;
   async function copyReplayLink() {
-    try { await navigator.clipboard.writeText(window.location.href); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1600); }
+    try { const replayUrl = new URL(window.location.href); replayUrl.search = currentMs > 0 ? `?t=${Math.round(currentMs)}` : ""; await navigator.clipboard.writeText(replayUrl.href); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1600); }
     catch { setResultNotice(language === "zh" ? "复制没有成功，可以复制浏览器地址栏中的链接。" : "Could not copy. You can copy the link from your browser’s address bar."); }
   }
   function jumpMatch(direction: number) {
     if (!matchingLines.length) return;
-    const next = (matchCursor + direction + matchingLines.length) % matchingLines.length;
+    const next = matchCursor < 0 ? (direction > 0 ? 0 : matchingLines.length - 1) : (matchCursor + direction + matchingLines.length) % matchingLines.length;
     setMatchCursor(next);
     const index = matchingLines[next];
     syncToTime(displayCues[index].startMs);
@@ -1407,9 +1446,15 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     downloadText(format === "srt" ? cuesToSrt(displayCues, { bilingual }) : cuesToVtt(displayCues, { bilingual, language: subtitleLanguage }), `${filename}.${format}`, format === "srt" ? "application/x-subrip" : "text/vtt");
   }
   function changeSubtitleLanguage(next: SubtitleLanguage) {
-    setSubtitleLanguage(next);
+    setTranslationTarget(next);
+    if (next !== subtitleLanguage) setSubtitleError("");
     storeSubtitleLanguage(window.localStorage, next);
-    if (next === "original") setBilingual(false);
+    if (next === "original") { setSubtitleLanguage("original"); setBilingual(false); }
+  }
+  function applySubtitleTranslation() {
+    if (translationTarget === "original" || translationTarget === subtitleLanguage && !subtitleError) return;
+    setSubtitleLanguage(translationTarget);
+    setTranslationRevision(value => value + 1);
   }
   async function deleteResult() {
     setDeleting(true);
@@ -1417,28 +1462,44 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     catch (cause) { window.alert(translateServerError(cause instanceof Error ? cause.message : String(cause), language)); }
     finally { setDeleting(false); }
   }
-  function syncToTime(atMs: number, shouldPlay = true) { const targetMs = Math.min(result.durationMs || atMs, Math.max(0, Number(atMs) || 0)); const video = videoRef.current; const seek = () => { const element = videoRef.current; if (!element) return; element.currentTime = targetMs / 1000; if (shouldPlay) element.play().catch(() => undefined); }; if (video) { if (video.readyState >= 1) seek(); else video.addEventListener("loadedmetadata", seek, { once: true }); } setCurrentMs(targetMs); setSelectedFrame(frameIndexAtTime(result.frames, targetMs)); }
-  function followPlayback() { const nextMs = Math.round((videoRef.current?.currentTime || 0) * 1000); setCurrentMs(nextMs); setSelectedFrame(frameIndexAtTime(result.frames, nextMs)); }
+  function applyPendingSeek() {
+    const video = videoRef.current;
+    const pending = pendingSeek.current;
+    if (!video || !pending || video.readyState < 1) return;
+    pendingSeek.current = null;
+    video.currentTime = pending.atMs / 1000;
+    if (pending.play) video.play().catch(() => undefined);
+  }
+  function syncToTime(atMs: number, shouldPlay = true) {
+    const targetMs = Math.min(result.durationMs || atMs, Math.max(0, Number(atMs) || 0));
+    pendingSeek.current = { atMs: targetMs, play: shouldPlay };
+    setCurrentMs(targetMs);
+    setSelectedFrame(frameIndexAtTime(result.frames, targetMs));
+    applyPendingSeek();
+  }
+  function followPlayback() { if (pendingSeek.current) return; const nextMs = Math.round((videoRef.current?.currentTime || 0) * 1000); setCurrentMs(nextMs); setSelectedFrame(frameIndexAtTime(result.frames, nextMs)); }
 
   return <section className="result-layout"><div className="result-main">
     <div className="result-heading"><div className="result-title"><span className="page-label">{t.completed} · {formatDate(job.createdAt, language)}</span><FitTitle>{result.title || t.resultFallback}</FitTitle></div><div className="result-actions"><button className="restart-button" type="button" onClick={onRestart}><Glyph name="arrow" size={15} />{t.restart}</button><button className="clear-button" type="button" onClick={() => void copyReplayLink()}><Glyph name="link" size={16} />{linkCopied ? t.linkCopied : job.visibility === "legacy-link" ? (language === "zh" ? "复制旧版回看链接" : "Copy legacy replay link") : t.clear}</button>{job.owned && <button className="result-delete-button" type="button" disabled={deleting} onClick={() => void deleteResult()}><Glyph name="trash" size={16} />{deleting ? t.deleting : t.deleteOwn}</button>}</div></div>
-    <div className="result-utility-bar"><span><i aria-hidden="true" />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版链接 · 持有链接的人可查看" : "Legacy link · anyone with this link can view") : (language === "zh" ? "私人视频 · 仅登录本人账号后可见" : "Private video · only your signed-in account")}</span><div><button type="button" onClick={() => exportNotes("markdown")}>{language === "zh" ? "导出分析" : "Export analysis"}<small>.md <Icon name="download" size={13} /></small></button><button type="button" disabled={!displayCues.length} onClick={() => exportNotes("srt")}>{language === "zh" ? "导出字幕" : "Export subtitles"}<small>.srt <Icon name="download" size={13} /></small></button><button type="button" disabled={!displayCues.length} onClick={() => exportNotes("vtt")}>{language === "zh" ? "导出字幕" : "Export subtitles"}<small>.vtt <Icon name="download" size={13} /></small></button></div></div>
+    <div className="result-utility-bar"><span><i aria-hidden="true" />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版链接 · 持有链接的人可查看" : "Legacy link · anyone with this link can view") : (language === "zh" ? "私人视频 · 仅登录本人账号后可见" : "Private video · only your signed-in account")}</span><div><button type="button" onClick={() => exportNotes("markdown")}>{language === "zh" ? "导出分析" : "Export analysis"}<small>.md <Icon name="download" size={13} /></small></button></div></div>
     {resultNotice && <p className="result-notice" role="status">{resultNotice}</p>}
-    {subtitleError && <p className="result-notice" role="alert">{subtitleError}</p>}
-    <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onTimeUpdate={followPlayback} onSeeked={followPlayback}>{trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
+
+    <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onLoadedMetadata={applyPendingSeek} onTimeUpdate={followPlayback} onSeeked={followPlayback}>{trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
     <div className="summary-block"><span><Glyph name="spark" size={15} />{t.aiSummary}</span><p>{result.summary}</p></div>
+    <section className="chapters"><div className="section-heading"><span>{t.chapters}</span><small>{result.chapters.length ? `${result.chapters.length} ${t.chaptersCount} · ${t.chaptersSub}` : ""}</small></div>{result.chapters.length ? <div className="chapter-list">{(result.chapters || []).map((chapter, index) => <button type="button" className="chapter" key={`${chapter.startMs}-${index}`} onClick={() => syncToTime(chapter.startMs)}><span className="chapter-rail"><strong>{index + 1}</strong><i>{formatTime(chapter.startMs)} – {formatTime(chapter.endMs)}</i></span><span className="chapter-body"><strong>{chapter.title}</strong><p>{chapter.summary}</p></span><Glyph name="arrow" size={18} /></button>)}</div> : <div className="chapter-empty">{t.noChapters}</div>}</section>
+    <section className="keyframe-panel" aria-label={t.frameTimeline}><div className="section-heading"><span>{t.keyFrameGallery}</span><small>{t.keyFrameGallerySub}</small></div><div className="frame-gallery">{result.frames.map((frame, index) => <button key={frame.url} type="button" aria-label={`${t.jumpTo} ${formatTime(frame.atMs)}: ${frame.caption || t.keyFrame}`} className={index === selectedFrame ? "active" : ""} onClick={() => { syncToTime(frame.atMs, false); setPreviewFrame(frame); }}><span className="frame-gallery-image"><img src={frame.url} alt={frame.caption || t.keyFrame} /><i>{formatTime(frame.atMs)}</i><em><Glyph name="zoom" size={14} />{t.clickToEnlarge}</em></span><strong>{frame.caption || `${t.keyFrame} ${index + 1}`}</strong></button>)}</div></section>
+    <section className="tag-panel"><div className="section-heading"><span>{t.contentTags}</span><small>{t.jumpTag}</small></div><div className="tag-list">{(result.tags || []).map((tag) => <button type="button" className="tag-chip" key={`${tag.category}-${tag.label}`} onClick={() => syncToTime(tag.atMs)}><span>{translateTagCategory(tag.category, language)}</span>{tag.label}<i>{formatTime(tag.atMs)}</i></button>)}</div></section>
     {Object.prototype.hasOwnProperty.call(result, "extractedData") && <StructuredData data={result.extractedData} jobId={job.id} language={language} />}
     {result.artifacts?.length ? <ArtifactPanel artifacts={result.artifacts} language={language} /> : null}
     <div className="stat-row"><div><span>{t.duration}</span><strong>{formatTime(result.durationMs)}</strong></div><div><span>{t.frames}</span><strong>{result.frames.length}</strong></div><div><span>{t.subtitleLines}</span><strong>{displayCues.length}</strong></div><div><span>{t.autoDelete}</span><strong className="persistent-status">{t.replayReady}</strong></div></div>
-    <section className="tag-panel"><div className="section-heading"><span>{t.contentTags}</span><small>{t.jumpTag}</small></div><div className="tag-list">{(result.tags || []).map((tag) => <button type="button" className="tag-chip" key={`${tag.category}-${tag.label}`} onClick={() => syncToTime(tag.atMs)}><span>{translateTagCategory(tag.category, language)}</span>{tag.label}<i>{formatTime(tag.atMs)}</i></button>)}</div></section>
-
-    <section className="keyframe-panel" aria-label={t.frameTimeline}><div className="section-heading"><span>{t.keyFrameGallery}</span><small>{t.keyFrameGallerySub}</small></div><div className="frame-gallery">{result.frames.map((frame, index) => <button key={frame.url} type="button" aria-label={`${t.jumpTo} ${formatTime(frame.atMs)}: ${frame.caption || t.keyFrame}`} className={index === selectedFrame ? "active" : ""} onClick={() => { syncToTime(frame.atMs, false); setPreviewFrame(frame); }}><span className="frame-gallery-image"><img src={frame.url} alt={frame.caption || t.keyFrame} /><i>{formatTime(frame.atMs)}</i><em><Glyph name="zoom" size={14} />{t.clickToEnlarge}</em></span><strong>{frame.caption || `${t.keyFrame} ${index + 1}`}</strong></button>)}</div></section>
-    <section className="chapters"><div className="section-heading"><span>{t.chapters}</span><small>{result.chapters.length ? `${result.chapters.length} ${t.chaptersCount} · ${t.chaptersSub}` : ""}</small></div>{result.chapters.length ? <div className="chapter-list">{(result.chapters || []).map((chapter, index) => <button type="button" className="chapter" key={`${chapter.startMs}-${index}`} onClick={() => syncToTime(chapter.startMs)}><span className="chapter-rail"><strong>{index + 1}</strong><i>{formatTime(chapter.startMs)} – {formatTime(chapter.endMs)}</i></span><span className="chapter-body"><strong>{chapter.title}</strong><p>{chapter.summary}</p></span><Glyph name="arrow" size={18} /></button>)}</div> : <div className="chapter-empty">{t.noChapters}</div>}</section>
   </div>
   <aside className="transcript-panel"><div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
-    <SubtitleToolbar language={language} subtitleLanguage={subtitleLanguage} bilingual={bilingual} translating={translating} canExport={displayCues.length > 0} onLanguageChange={changeSubtitleLanguage} onBilingualChange={setBilingual} onExportSrt={() => exportNotes("srt")} onExportVtt={() => exportNotes("vtt")} />
-    <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${matchCursor + 1} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
-    <div className="transcript-list">{displayCues.length ? displayCues.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLines.includes(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p>{bilingual && line.originalText && line.originalText !== line.text ? <p className="transcript-original">{line.originalText}</p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div><div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div></aside>
+
+    <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${Math.max(0, matchCursor + 1)} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
+    <div className="transcript-list">{displayCues.length ? displayCues.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLineSet.has(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p>{bilingual && line.originalText && line.originalText !== line.text ? <p className="transcript-original">{line.originalText}</p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div>
+    <SubtitleToolbar language={language} subtitleLanguage={subtitleLanguage} translationTarget={translationTarget} translationFailed={Boolean(subtitleError)} onApplyTranslation={applySubtitleTranslation} bilingual={bilingual} translating={translating} canExport={displayCues.length > 0} onLanguageChange={changeSubtitleLanguage} onBilingualChange={setBilingual} onExportSrt={() => exportNotes("srt")} onExportVtt={() => exportNotes("vtt")} />
+    {subtitleError && <p className="subtitle-inline-error" role="alert">{subtitleError}</p>}
+    <div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div></aside>
 
   {previewFrame && <FramePreview frame={previewFrame} onClose={() => setPreviewFrame(null)} onPlay={() => { syncToTime(previewFrame.atMs); setPreviewFrame(null); }} onPrevious={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index - 1 + result.frames.length) % result.frames.length]); }} onNext={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index + 1) % result.frames.length]); }} language={language} />}
   </section>;
