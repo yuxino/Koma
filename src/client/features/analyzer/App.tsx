@@ -1585,6 +1585,7 @@ function ArtifactPanel({ artifacts, language }: { artifacts: Artifact[]; languag
 function FramePreview({ frame, onClose, onPlay, onPrevious, onNext, language }: { frame: Frame; onClose: () => void; onPlay: () => void; onPrevious: () => void; onNext: () => void; language: Language }) {
   const t = copy[language];
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const onPreviousRef = useRef(onPrevious);
   const onNextRef = useRef(onNext);
@@ -1592,12 +1593,30 @@ function FramePreview({ frame, onClose, onPlay, onPrevious, onNext, language }: 
   onPreviousRef.current = onPrevious;
   onNextRef.current = onNext;
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     closeRef.current?.focus();
-    const onKeyDown = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onCloseRef.current(); if (event.key === "ArrowLeft") onPreviousRef.current(); if (event.key === "ArrowRight") onNextRef.current(); };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); onCloseRef.current(); }
+      if (event.key === "ArrowLeft") { event.preventDefault(); onPreviousRef.current(); }
+      if (event.key === "ArrowRight") { event.preventDefault(); onNextRef.current(); }
+      if (event.key === "Tab") {
+        const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]') ?? []);
+        if (!items.length) return;
+        const first = items[0]; const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
   }, []);
-  return <div className="modal-backdrop" role="presentation" onClick={onClose}><div className="frame-preview" role="dialog" aria-modal="true" aria-label={t.framePreview} onClick={(event) => event.stopPropagation()}>
+  return <div className="modal-backdrop" role="presentation" onClick={onClose}><div ref={dialogRef} className="frame-preview" role="dialog" aria-modal="true" aria-label={t.framePreview} onClick={(event) => event.stopPropagation()}>
     <button ref={closeRef} className="modal-close" type="button" onClick={onClose} aria-label={t.close}><Icon name="close" size={20} /></button>
     <div className="frame-preview-image"><EvidenceImage key={frame.url} src={frame.url} alt={frame.caption || t.keyFrame} language={language} eager /><button className="frame-nav previous" type="button" onClick={onPrevious} aria-label={t.previousFrame}><Icon name="chevron-left" size={24} /></button><button className="frame-nav next" type="button" onClick={onNext} aria-label={t.nextFrame}><Icon name="chevron-right" size={24} /></button></div>
     <div className="frame-preview-body"><span className="page-label">{t.framePreview} · {formatTime(frame.atMs)}</span><p>{frame.caption || t.keyFrame}</p><div className="frame-preview-actions"><a href={frame.url} target="_blank" rel="noreferrer">{t.openOriginal}</a><button className="primary-button" type="button" onClick={onPlay}><Glyph name="play" size={15} />{t.playThisMoment}</button></div></div>

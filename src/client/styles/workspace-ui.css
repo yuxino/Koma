@@ -472,3 +472,7 @@
   .app-shell.workspace-ui .result-layout .result-heading { margin-bottom:4px; }
   .app-shell.workspace-ui .result-layout .result-utility-bar { margin-bottom:2px; }
 }
+
+/* Delayed hydration cannot expose misleading click targets or shift layout. */
+.app-shell .welcome-sample[data-sample-ready="false"] button:disabled { cursor:wait; }
+.app-shell .welcome-sample[data-sample-ready="false"] :is(.sample-caption-list button,.sample-chapters button,.sample-export):disabled { opacity:1; }
