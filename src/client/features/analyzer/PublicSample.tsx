@@ -78,7 +78,7 @@ export function PublicSample({ language }: { language: Language }) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
-  return <section className="welcome-sample" aria-labelledby="welcome-sample-title" data-sample-ready={interactive ? "true" : "false"}>
+  return <section id="sample" className="welcome-sample" aria-labelledby="welcome-sample-title" data-sample-ready={interactive ? "true" : "false"}>
     <header className="welcome-sample-header">
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>

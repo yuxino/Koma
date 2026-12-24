@@ -476,3 +476,68 @@
 /* Delayed hydration cannot expose misleading click targets or shift layout. */
 .app-shell .welcome-sample[data-sample-ready="false"] button:disabled { cursor:wait; }
 .app-shell .welcome-sample[data-sample-ready="false"] :is(.sample-caption-list button,.sample-chapters button,.sample-export):disabled { opacity:1; }
+
+/* Public documentation: a navigable guide with real, localized product views. */
+.app-shell.workspace-ui .guide-shell { width:min(calc(100% - 64px),1180px); margin:0 auto; padding:40px 0 72px; display:grid; grid-template-columns:220px minmax(0,1fr); gap:48px; align-items:start; }
+.app-shell.workspace-ui .guide-toc { position:sticky; top:88px; border-right:1px solid var(--line); padding:15px 20px 15px 0; font-size:13px; line-height:1.5; }
+.app-shell .guide-toc > strong { color:var(--ink); font-size:13px; }
+.app-shell .guide-toc ol { list-style:none; padding:0; margin:12px 0 16px; }
+.app-shell .guide-toc li a, .app-shell .guide-toc-secondary a { display:block; color:var(--ink-2); text-decoration:none; min-height:44px; padding:11px 6px; border-radius:5px; }
+.app-shell .guide-toc li a:hover, .app-shell .guide-toc-secondary a:hover { background:var(--paper-2); color:var(--ink); }
+.app-shell .guide-toc-secondary { border-top:1px solid var(--line); padding-top:9px; }
+.app-shell.companion-ui.workspace-ui .guide-layout.guide-article { width:100%; margin:0; padding:0; min-width:0; }
+.app-shell .guide-intro { margin:0; padding:14px 0 28px; border-bottom:1px solid var(--line); }
+.app-shell .guide-intro .guide-kicker { font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; color:var(--ink-2); margin:0 0 16px; }
+.app-shell.companion-ui.workspace-ui .guide-intro h1 { font-size:clamp(36px,4.8vw,58px); line-height:1.08; letter-spacing:-.05em; margin:0 0 16px; }
+.app-shell .guide-intro .welcome-description { max-width:700px; margin:0; font-size:16px; line-height:1.7; }
+.app-shell .guide-actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:20px 0 13px; }
+.app-shell .guide-actions .primary-button { display:inline-flex; gap:8px; align-items:center; min-height:46px; text-decoration:none; }
+.app-shell .guide-workspace-link { display:inline-flex; gap:8px; align-items:center; min-height:44px; padding:0 12px; color:var(--ink); text-decoration:none; border:1px solid var(--line-strong); border-radius:5px; font-size:13px; }
+.app-shell .guide-workspace-link:hover { background:var(--paper-2); }
+.app-shell .guide-intro .guide-fixture-note { color:var(--muted); font-size:12px; margin:14px 0 0; }
+.app-shell .guide-step { scroll-margin-top:88px; padding:24px 0; border-bottom:1px solid var(--line); }
+.app-shell .guide-step-heading { display:flex; gap:12px; align-items:baseline; }
+.app-shell .guide-step-number { font-family:var(--font-mono); color:#46664f; font-size:12px; font-weight:700; }
+.app-shell.companion-ui.workspace-ui .guide-step h2 { margin:0 0 10px; font-size:21px; line-height:1.35; }
+.app-shell .guide-step p { margin:0 0 12px; max-width:78ch; }
+.app-shell .guide-step ul li { margin:6px 0; }
+.app-shell .guide-figure { margin:20px 0 0; padding:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--surface); }
+.app-shell .guide-figure > a { display:block; padding:12px; background:#f5f5f2; }
+.app-shell .guide-figure img { display:block; width:100%; height:auto; border-radius:4px; background:#fff; }
+.app-shell .guide-figure figcaption { border-top:1px solid var(--line); display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 14px; color:var(--ink-2); font-size:12px; line-height:1.6; }
+.app-shell .guide-figure figcaption span { flex:1 1 240px; }
+.app-shell .guide-figure figcaption a { min-height:44px; display:inline-flex; align-items:center; gap:5px; text-decoration:none; color:var(--ink); font-weight:600; }
+.app-shell .guide-figure figcaption a:hover { text-decoration:underline; }
+.app-shell .guide-usecases section { border-top:1px solid var(--line); margin:12px 0 0; padding:6px 0; }
+.app-shell .guide-faq details { border-bottom:1px solid var(--line); }
+.app-shell .guide-faq details:last-child { border-bottom:0; }
+.app-shell .guide-faq summary, .app-shell.workspace-ui .welcome-details summary { display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:pointer; min-height:44px; padding:10px 0; font-size:14px; list-style:none; }
+.app-shell .guide-faq summary::-webkit-details-marker, .app-shell .welcome-details summary::-webkit-details-marker { display:none; }
+.app-shell .guide-faq details[open] summary svg, .app-shell .welcome-details[open] summary svg { transform:rotate(180deg); }
+.app-shell .guide-faq details p { padding:6px 0 16px; }
+.app-shell .guide-source { display:flex; flex-wrap:wrap; gap:16px 28px; padding-top:20px; }
+.app-shell.workspace-ui .welcome-conversion .welcome-guide-link { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:8px; }
+.app-shell.workspace-ui .welcome-conversion .welcome-guide-link a { min-height:44px; display:inline-flex; align-items:center; text-underline-offset:3px; }
+@media(max-width:900px) { .app-shell.workspace-ui .guide-shell { width:calc(100% - 40px); grid-template-columns:180px minmax(0,1fr); gap:26px; } }
+@media(max-width:720px) {
+ .app-shell.workspace-ui .guide-shell { width:calc(100% - 32px); display:flex; flex-direction:column; gap:17px; padding-top:20px; }
+ .app-shell.workspace-ui .guide-toc { position:static; align-self:stretch; border:0; border-bottom:1px solid var(--line); padding:0 0 8px; }
+ .app-shell .guide-toc ol, .app-shell .guide-toc-secondary { display:flex; flex-wrap:wrap; gap:0 8px; padding:0; margin:5px 0; }
+ .app-shell .guide-toc ol li, .app-shell .guide-toc-secondary a { max-width:100%; }
+ .app-shell .guide-toc li a,.app-shell .guide-toc-secondary a { color:var(--ink-2); font-size:12px; min-height:44px; padding:10px 6px; }
+ .app-shell .guide-intro { padding-top:6px; }
+ .app-shell .guide-figure > a { padding:5px; }
+ .app-shell .guide-step { padding:20px 0; }
+ .app-shell.workspace-ui .welcome-conversion .welcome-guide-link { justify-content:flex-start; }
+}
+.app-shell.workspace-ui .guide-shell { grid-template-areas: "toc intro" "toc content"; row-gap:0; }
+.app-shell .guide-shell > .guide-intro { grid-area:intro; }
+.app-shell .guide-shell > .guide-toc { grid-area:toc; align-self:start; }
+.app-shell .guide-shell > .guide-article { grid-area:content; }
+.app-shell .guide-intro .welcome-description { color:var(--ink-2); }
+@media(max-width:720px) {
+ .app-shell.workspace-ui .guide-shell { gap:12px; }
+ .app-shell.workspace-ui .guide-shell > .guide-intro { order:0; }
+ .app-shell.workspace-ui .guide-shell > .guide-toc { order:1; align-self:stretch; }
+ .app-shell.workspace-ui .guide-shell > .guide-article { order:2; }
+}

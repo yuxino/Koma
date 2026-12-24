@@ -17,6 +17,8 @@ const shapes = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   "chevron-left": <path d="m15 5-7 7 7 7" />,
   "chevron-right": <path d="m9 5 7 7-7 7" />,
+  "chevron-down": <path d="m5 9 7 7 7-7" />,
+  play: <path d="m8 5 12 7-12 7Z" />,
   alert: <><path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0ZM12 9v4" /><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none" /></>,
   dot: <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />,
