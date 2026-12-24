@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../shared/Icon.js";
 
 type Language = "en" | "zh";
@@ -35,6 +35,13 @@ export function sampleSrt(language: Language): string {
 export function PublicSample({ language }: { language: Language }) {
   const copy = sampleCopy[language];
   const [query, setQuery] = useState("");
+  const [interactive, setInteractive] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  // Preserve text the visitor already entered before hydration.
+  useEffect(() => {
+    if (searchInput.current?.value) setQuery(searchInput.current.value);
+    setInteractive(true);
+  }, []);
   const [active, setActive] = useState<number>(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const pendingSeek = useRef<number | null>(null);
@@ -71,7 +78,7 @@ export function PublicSample({ language }: { language: Language }) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
-  return <section className="welcome-sample" aria-labelledby="welcome-sample-title">
+  return <section className="welcome-sample" aria-labelledby="welcome-sample-title" data-sample-ready={interactive ? "true" : "false"}>
     <header className="welcome-sample-header">
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>
@@ -92,21 +99,21 @@ export function PublicSample({ language }: { language: Language }) {
     </div>
     <div className="sample-evidence">
       <div className="sample-evidence-heading"><strong>{language === "zh" ? "评审章节" : "Review chapters"}</strong><span>00:12 · 03</span></div>
-      <div className="sample-chapters">{reviewChapters.map((chapter, index) => <button key={index} type="button" aria-pressed={active === index * 4} onClick={() => seek(index * 4)}><time>{timeLabel(index * 4)}</time><strong>{chapter[language]}</strong></button>)}</div>
+      <div className="sample-chapters">{reviewChapters.map((chapter, index) => <button key={index} type="button" disabled={!interactive} aria-pressed={active === index * 4} onClick={() => seek(index * 4)}><time>{timeLabel(index * 4)}</time><strong>{chapter[language]}</strong></button>)}</div>
       <p>{language === "zh" ? "结论：提高结账按钮的辨识度，并检查文字对比度。" : "Decision: make checkout unmistakable and verify text contrast."}</p>
     </div>
     <div className="sample-transcript">
-      <label htmlFor="sample-caption-query">{copy.search}<span aria-live="polite">{language === "zh" ? `${matches.length} 条` : `${matches.length} matches`}</span></label>
+      <label htmlFor="sample-caption-query">{copy.search}<span aria-live="polite">{language === "zh" ? `${matches.length} 条` : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}</span></label>
       <div className="sample-search">
         <Icon name="search" size={18} />
-        <input id="sample-caption-query" value={query} onChange={event => setQuery(event.target.value)} placeholder={copy.placeholder} type="search" />
-        {query && <button type="button" aria-label={copy.clear} onClick={() => setQuery("")}><Icon name="close" size={18} /></button>}
+        <input ref={searchInput} id="sample-caption-query" value={query} onChange={event => setQuery(event.target.value)} placeholder={copy.placeholder} type="search" />
+        {query && <button type="button" disabled={!interactive} aria-label={copy.clear} onClick={() => setQuery("")}><Icon name="close" size={18} /></button>}
       </div>
       <div className="sample-caption-list">
-        {matches.map(line => <button type="button" key={line.seconds} aria-pressed={active === line.seconds} onClick={() => seek(line.seconds)}><time>{timeLabel(line.seconds)}</time><span>{highlight(line[language])}</span><Icon name="arrow-up-right" size={16} /></button>)}
+        {matches.map(line => <button type="button" disabled={!interactive} key={line.seconds} aria-pressed={active === line.seconds} onClick={() => seek(line.seconds)}><time>{timeLabel(line.seconds)}</time><span>{highlight(line[language])}</span><Icon name="arrow-up-right" size={16} /></button>)}
         {matches.length === 0 && <p className="sample-empty" role="status">{copy.noMatches}</p>}
       </div>
-      <button type="button" className="sample-export" onClick={exportSample}><Icon name="download" size={16} />{copy.export}</button>
+      <button type="button" disabled={!interactive} className="sample-export" onClick={exportSample}><Icon name="download" size={16} />{copy.export}</button>
     </div>
     <p className="sample-note">{copy.note}</p>
   </section>;

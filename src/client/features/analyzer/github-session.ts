@@ -7,6 +7,13 @@ export interface GithubSession {
   legacyJobCount?: number;
 }
 
+export function isGithubSession(value: unknown): value is GithubSession {
+  if (!value || typeof value !== "object") return false;
+  const session = value as Partial<GithubSession>;
+  if (typeof session.enabled !== "boolean" || typeof session.authenticated !== "boolean") return false;
+  return !session.authenticated || Boolean(session.user && typeof session.user.id === "string" && typeof session.user.login === "string");
+}
+
 export function useGithubSession(expectedSession = false) {
   const [session, setSession] = useState<GithubSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +46,8 @@ export function useGithubSession(expectedSession = false) {
       try {
         const response = await fetch("/api/auth/session", { cache: "no-store", signal });
         if (!response.ok) throw new Error("Session unavailable");
-        const next = await response.json() as GithubSession;
+        const next: unknown = await response.json();
+        if (!isGithubSession(next)) throw new Error("Session unavailable");
         if (!signal.aborted && expectedRevision === requestRevision.current) {
           if ((authenticatedRef.current || expectedSessionRef.current) && !next.authenticated) setExpired(true);
           expectedSessionRef.current = false;

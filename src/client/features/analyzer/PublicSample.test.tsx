@@ -22,6 +22,8 @@ describe("public caption sample", () => {
     expect(html).toContain(language === "zh" ? "示例脚本" : "Scripted example");
     expect(html).toContain("aria-pressed=\"true\"");
     expect(html).toContain("sample-caption-query");
+    expect(html).toContain('data-sample-ready="false"');
+    expect(html).toContain('disabled=""');
     expect(html).not.toContain("https://");
     expect(html).toContain("preload=\"none\"");
   });
