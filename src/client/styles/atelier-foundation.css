@@ -417,3 +417,17 @@ textarea::placeholder {
     transition-duration: .01ms !important;
   }
 }
+
+/* The private HTML shell and React's restoring-session view share this exact layout. */
+.session-bootstrap-shell { min-height:100svh; background:#fff; }
+.session-bootstrap-header { height:64px; display:flex; align-items:center; gap:8px; padding-inline:max(32px,calc((100% - 1280px) / 2)); border-bottom:1px solid var(--line); }
+.session-bootstrap-header strong { font-size:21px; font-weight:650; letter-spacing:-.04em; }
+.session-bootstrap-header img { display:block; border-radius:8px; }
+.session-bootstrap-main { min-height:calc(100svh - 64px); display:grid; place-items:center; padding:24px; }
+.session-bootstrap-status { width:96px; height:3px; border-radius:8px; background:var(--line); }
+.session-bootstrap-status span { display:block; width:36px; height:100%; border-radius:inherit; background:var(--ink-2); }
+.session-bootstrap-retry { max-width:420px; text-align:center; }
+.session-bootstrap-retry h1 { font-size:24px; line-height:1.25; }
+.session-bootstrap-retry p { color:var(--ink-2); line-height:1.6; }
+.session-bootstrap-retry button { padding:12px 20px; min-height:44px; background:var(--ink); color:var(--surface); border:0; border-radius:6px; }
+@media(max-width:640px) { .session-bootstrap-header{padding-inline:16px;} }

@@ -32,6 +32,7 @@ export type JobHistoryRecord = Omit<PersistedJobRecord, "analysisSpec" | "result
 export interface AccountJobHistoryRecord extends JobHistoryRecord {
   resultTitle: string | null;
   resultSummary: string | null;
+  thumbnailFilename: string | null;
   durationMs: number | null;
 }
 
@@ -591,16 +592,17 @@ export async function readJobAccount(jobId: string): Promise<string | null> {
 }
 
 export async function listAccountJobHistory(accountId: string, limit = 200): Promise<AccountJobHistoryRecord[]> {
-  // Project only the three public-to-owner summary fields; never hydrate full transcript,
+  // Project only the owner-visible summary fields; never hydrate full transcript,
   // frames, artifacts or job cache for 200 rows every time the library refreshes.
   const mysql = databaseDriver() === "mysql";
   const json = (key: string) => mysql
     ? `CASE WHEN JSON_VALID(j.result_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(j.result_json, '$.${key}')), 'null') END`
     : `CASE WHEN json_valid(j.result_json) THEN json_extract(j.result_json, '$.${key}') END`;
-  const rows = await queryDatabase(`SELECT ${HISTORY_COLUMNS.map((column) => `j.${column}`).join(", ")}, ${json("title")} AS result_title, ${json("summary")} AS result_summary, ${json("durationMs")} AS duration_ms FROM koma_jobs j INNER JOIN koma_job_accounts a ON a.job_id = j.id WHERE a.account_id = ? ORDER BY j.created_at DESC, j.id DESC LIMIT ?`, [accountId, Math.min(200, Math.max(1, Math.floor(limit)))]);
+  const rows = await queryDatabase(`SELECT ${HISTORY_COLUMNS.map((column) => `j.${column}`).join(", ")}, ${json("title")} AS result_title, ${json("summary")} AS result_summary, ${json("durationMs")} AS duration_ms, ${json("frames[0].filename")} AS thumbnail_filename FROM koma_jobs j INNER JOIN koma_job_accounts a ON a.job_id = j.id WHERE a.account_id = ? ORDER BY j.created_at DESC, j.id DESC LIMIT ?`, [accountId, Math.min(200, Math.max(1, Math.floor(limit)))]);
   return rows.map(row => ({ ...historyFromRow(row),
     resultTitle: typeof row.result_title === "string" ? row.result_title : null,
     resultSummary: typeof row.result_summary === "string" ? row.result_summary : null,
+    thumbnailFilename: typeof row.thumbnail_filename === "string" ? row.thumbnail_filename : null,
     durationMs: row.duration_ms == null || !Number.isFinite(Number(row.duration_ms)) ? null : Number(row.duration_ms)
   }));
 }

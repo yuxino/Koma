@@ -16,7 +16,7 @@ function collectStyles(key: string) {
 collectStyles("src/client/features/analyzer/App.tsx");
 if (!styles.size) throw new Error("Public prerender requires the analyzer styles for no-JavaScript rendering.");
 const base = template.replace(/\s*<(?:title|meta)\b[^>]*data-koma-seo[^>]*>(?:[^<]*<\/title>)?/g, "");
-await writeFile("dist/app.html", base.replace("</head>", `${pageMetadata("en", false)}\n</head>`));
+await writeFile("dist/app.html", base.replace("</head>", `${pageMetadata("en", false)}\n</head>`).replace('<div id="root"></div>', '<div id="root" data-session-bootstrap="private"><div class="session-bootstrap-shell"><header class="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt=""><strong>Koma</strong></header><main class="session-bootstrap-main" aria-busy="true"><div class="session-bootstrap-status" role="status" aria-label="Restoring session / 正在恢复会话"><span></span></div></main></div></div>'));
 
 const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; marker: string }> = [
   { language: "en", page: "home", file: "dist/index.html", marker: 'id="welcome-title"' },

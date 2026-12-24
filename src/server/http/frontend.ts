@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import fastifyStatic from "@fastify/static";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
+import { hasAccountSessionCookie } from "../auth/session-cookie.js";
+
 export const PRIVATE_ROBOTS = "noindex, nofollow, noarchive";
 const JOB_PAGE = /^\/jobs\/[a-f0-9-]{20,64}\/?$/i;
 const PUBLIC_PAGES = new Map([
@@ -65,7 +67,7 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
     allowedPath: (path, _root, request) => {
       const document = pageDocument(requestPath(request));
       const relativePath = path.replace(/^\/+/, "");
-      if (document) return relativePath === document;
+      if (document) return relativePath === (privateHome(request) ? "app.html" : document);
       // Missing pages reuse the private application shell without exposing /app.html.
       if (relativePath === "app.html") return wantsAppShell(request);
       // Static files must never create another HTML entry or shadow a private route.
@@ -77,7 +79,11 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
   });
 
   for (const [path, document] of PUBLIC_PAGES) {
-    app.get(path, async (_request, reply) => reply.sendFile(document));
+    app.get(path, async (request, reply) => {
+      if (path === "/" || path === "/zh/") reply.header("vary", "Cookie");
+      if (privateHome(request)) return privateHeaders(reply).sendFile("app.html", { cacheControl: false });
+      return reply.sendFile(document);
+    });
   }
   for (const [path, type] of TEXT_FILES) {
     app.get(path, async (_request, reply) => reply.type(type).sendFile(path.slice(1)));
@@ -88,6 +94,11 @@ export async function registerFrontend(app: FastifyInstance, root = resolve("dis
       return privateHeaders(reply).sendFile("app.html", { cacheControl: false });
     });
   }
+}
+
+function privateHome(request: FastifyRequest): boolean {
+  const path = requestPath(request);
+  return (path === "/" || path === "/zh/") && hasAccountSessionCookie(request.headers.cookie);
 }
 
 function pageDocument(path: string): string | undefined {

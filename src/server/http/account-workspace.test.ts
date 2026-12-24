@@ -92,7 +92,7 @@ describe("account workspace HTTP boundaries", () => {
     const history = await (await get("/api/my/jobs", cookieA)).json() as { jobs: Array<Record<string, unknown>> };
     expect(history.jobs.map((job) => job.id).sort()).toEqual([own, failed, missingSource].sort());
     expect(history.jobs.find((job) => job.id === own)).toMatchObject({
-      title: "KOMA Workspace Check Verification", sourceTitle: "koma-verification.mp4", summary: "Private summary", durationMs: 1000
+      title: "KOMA Workspace Check Verification", sourceTitle: "koma-verification.mp4", summary: "Private summary", durationMs: 1000, thumbnailUrl: `/api/jobs/${own}/frames/frame.jpg`
     });
     expect(history.jobs.find((job) => job.id === failed)).toMatchObject({ title: "koma-verification.mp4", sourceTitle: "koma-verification.mp4" });
     expect(history.jobs.find((job) => job.id === failed)?.retryable).toBe(true);

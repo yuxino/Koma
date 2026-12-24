@@ -1,11 +1,16 @@
 <div align="center">
-  <img src="public/koma-family-logo.png" width="112" alt="Koma">
+  <img src="public/koma-family-logo-256.webp" width="112" alt="Koma">
   <h1>Koma</h1>
   <p>Summarize videos, search subtitles, and jump back to the source.</p>
   <p><a href="README.md">简体中文</a> · English · <a href="https://koma.yuxino.cn/">Try online</a> · <a href="https://github.com/yuxino/Koma/issues">Report an issue</a></p>
 </div>
 
 Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct MP4 URL to find the key moments and turn the results into notes or spreadsheets.
+
+
+[![Koma interactive video evidence demo](public/koma-sample-poster.webp)](https://koma.yuxino.cn/)
+
+This is the original silent design review fixture. The public site lets you search its scripted captions, seek to evidence chapters, and export SRT. The sample is authored, not an AI analysis result.
 
 ## Features
 
