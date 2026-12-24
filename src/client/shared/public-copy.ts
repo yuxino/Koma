@@ -6,7 +6,7 @@ export interface PublicUseCase { title: string; text: string }
 
 export const publicCopy = {
   en: {
-    h1: "Summarize a video and search its subtitles.",
+    h1: "Find the moment you need in a video.",
     description: "Upload a video or paste a direct MP4 URL for summaries, chapters, and searchable subtitles. Jump from a result to the source to check or revisit it.",
     login: "Continue with GitHub",
     loginNote: "Public profile only. No repository access requested.",
@@ -38,7 +38,7 @@ export const publicCopy = {
     faq: [
       { question: "What is Koma?", answer: "Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, key frames, and structured data." },
       { question: "Which videos can I analyze?", answer: "Upload a local video, or paste a directly downloadable HTTP(S) MP4 URL, including signed URLs. Platform pages, share links, and videos that need a login or subscription are not supported. Defaults are 500 MB and 15 minutes; a site can set different limits." },
-      { question: "Do I need to sign in?", answer: "Yes. Web analysis requires GitHub sign-in. Login only reads public profile information and does not request repository access." },
+      { question: "Do I need to sign in?", answer: "You can try the scripted sample without signing in. To analyze your own video, sign in with GitHub. Login only reads public profile information and does not request repository access." },
       { question: "What results does Koma produce?", answer: "Summaries, chapters, tags, subtitles, key-frame descriptions, and optional custom fields. Search a subtitle line or click a timestamp, chapter, tag, or key frame to return to that moment in the source video. AI output can be inaccurate; check it against the source." },
       { question: "Can I export the results?", answer: "Yes. Export Markdown analysis and SRT subtitles, or define custom fields and download JSON, CSV, Markdown, SRT, or TXT." },
       { question: "Where are videos processed and stored?", answer: "During analysis, audio is sent to the speech service, and key frames plus subtitle context are sent to the vision service. New jobs are visible to you and administrators. Videos and results stay until you or an administrator deletes them." },
@@ -72,7 +72,7 @@ export const publicCopy = {
     ]
   },
   zh: {
-    h1: "整理视频摘要，搜索字幕。",
+    h1: "从视频里，找到你要的那一刻。",
     description: "上传视频或粘贴 MP4 直链，获取摘要、章节和可搜索字幕。所有结果都能定位到原片，方便核对和回看。",
     login: "使用 GitHub 登录",
     loginNote: "只读取公开账号信息，不申请仓库权限。",
@@ -104,7 +104,7 @@ export const publicCopy = {
     faq: [
       { question: "Koma 是什么？", answer: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，即可获得摘要、可搜索字幕、章节、关键帧和结构化数据。" },
       { question: "可以分析哪些视频？", answer: "可以上传本地视频，或粘贴可直接下载的 HTTP(S) MP4 直链，签名参数也可以。不解析平台页面、分享链接，以及需要登录或会员权限的视频。默认限制为 500 MB、15 分钟，站点可以另行配置。" },
-      { question: "必须登录吗？", answer: "需要。网页分析使用 GitHub 登录。登录只读取公开账号信息，不申请仓库权限。" },
+      { question: "必须登录吗？", answer: "无需登录即可体验首页的脚本示例。分析自己的视频需要使用 GitHub 登录。登录只读取公开账号信息，不申请仓库权限。" },
       { question: "会得到哪些结果？", answer: "摘要、章节、标签、字幕、关键帧描述，以及可选的自定义字段。可以搜索字幕，或点击时间、章节、标签、关键帧回到原片对应位置。AI 输出可能有误，请对照原片核实。" },
       { question: "可以导出结果吗？", answer: "可以。能够导出 Markdown 分析和 SRT 字幕，也可以自定义字段并下载 JSON、CSV、Markdown、SRT 或 TXT。" },
       { question: "视频在哪里处理和保存？", answer: "分析时，音频会发送给语音服务，关键帧和字幕上下文会发送给视觉服务。新任务仅你和管理员可访问。视频和结果会保留到你或管理员删除。" },
