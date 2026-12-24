@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { LibraryMomentSearch } from "./LibraryMomentSearch.js";
 import { Icon } from "../../shared/Icon.js";
 import { formatTime } from "../../shared/format.js";
 import { translateServerError } from "../../shared/errors.js";
@@ -25,7 +26,7 @@ const words = {
 
 export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthorized, legacyJobCount, onClaimed }: {
   language: "en" | "zh";
-  onOpen: (id: string) => void;
+  onOpen: (id: string, atMs?: number) => void;
   onDelete: (id: string) => Promise<boolean>;
   onNew: () => void;
   onUnauthorized: () => void;
@@ -35,6 +36,7 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
   const t = words[language];
   const [jobs, setJobs] = useState<LibraryJob[]>([]);
   const [legacyJobs, setLegacyJobs] = useState<LibraryJob[] | null>(null);
+  const [view, setView] = useState<"videos" | "moments">("videos");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -45,8 +47,10 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
   const shownJobs = useMemo(() => filterJobs(jobs, query, status), [jobs, query, status]);
 
   useEffect(() => {
+    if (view !== "videos") return;
     const controller = new AbortController();
     let fetching = false;
+    let hasActiveJobs = true;
     async function refresh(initial: boolean) {
       if (fetching) return;
       fetching = true;
@@ -55,7 +59,7 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
         if (response.status === 401) { onUnauthorized(); return; }
         const body = await response.json() as { jobs?: LibraryJob[]; error?: string };
         if (!response.ok) throw new Error(body.error || t.reload);
-        if (!controller.signal.aborted) { setJobs(body.jobs || []); setError(""); }
+        if (!controller.signal.aborted) { const next = body.jobs || []; hasActiveJobs = next.some(job => job.status === "queued" || job.status === "processing"); setJobs(next); setError(""); }
       } catch (cause) {
         if (!controller.signal.aborted) setError(translateServerError(cause instanceof Error ? cause.message : String(cause), language));
       } finally {
@@ -66,14 +70,14 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
     setLoading(true);
     void refresh(true);
     const stopPolling = startForegroundPolling({
-      poll: () => void refresh(false),
-      intervalMs: 8000,
+      poll: () => { if (document.visibilityState === "visible") void refresh(false); },
+      intervalMs: () => hasActiveJobs ? 8000 : 60_000,
       window,
       document,
       immediate: false
     });
     return () => { controller.abort(); stopPolling(); };
-  }, [language, revision]);
+  }, [language, revision, view]);
 
   async function remove(id: string) {
     setDeletingId(id);
@@ -108,9 +112,15 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
   return <section className="workspace-library" aria-labelledby="library-title">
     <header className="library-heading"><div><h1 id="library-title">{t.title}</h1><p>{t.description}</p></div><button className="primary-button" type="button" onClick={onNew}><Icon name="plus" size={20} />{t.create}</button></header>
     {legacyJobCount > 0 && <aside className="legacy-claim"><div><strong>{t.claim}</strong><p>{t.claimText.replace("{count}", String(legacyJobCount))}</p></div><div className="legacy-actions"><button type="button" className="text-button" onClick={() => void previewLegacy()}>{t.preview}</button><button type="button" className="secondary-button" disabled={claiming} onClick={() => void claimLegacy()}>{claiming ? t.claiming : t.claimAction}</button></div>{legacyJobs && <ul>{legacyJobs.map((item) => <li key={item.id}>{item.title}<small>{new Date(item.createdAt).toLocaleDateString(language === "zh" ? "zh-CN" : "en-US")}</small></li>)}</ul>}</aside>}
+    <nav className="library-view-switch" aria-label={language === "zh" ? "资料库视图" : "Library view"}>
+      <button type="button" aria-pressed={view === "videos"} onClick={() => setView("videos")}>{language === "zh" ? "全部视频" : "Browse videos"}</button>
+      <button type="button" aria-pressed={view === "moments"} onClick={() => setView("moments")}><Icon name="search" size={17}/>{language === "zh" ? "搜索视频内容" : "Find moments"}</button>
+    </nav>
+    {view === "moments" ? <LibraryMomentSearch language={language} onOpen={onOpen} onUnauthorized={onUnauthorized}/> : <>
     <div className="library-tools"><label className="library-search"><Icon name="search" size={20} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} /></label><div className="library-filters" role="group" aria-label={language === "zh" ? "任务状态" : "Job status"}>{(["all", "active", "done", "failed"] as const).map((item) => <button type="button" key={item} className={status === item ? "selected" : ""} aria-pressed={status === item} onClick={() => setStatus(item)}>{t[item]}</button>)}</div></div>
     <div className="library-count" aria-live="polite"><span>{shownJobs.length} {t.count}</span><span>{t.private}</span></div>
     {error && <div className="library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRevision((value) => value + 1)}>{t.reload}</button></div>}
     {loading ? <div className="library-empty" role="status">{t.loading}</div> : !jobs.length && !error ? <div className="library-empty"><h2>{t.empty}</h2><p>{t.emptyText}</p><button className="text-button" type="button" onClick={onNew}>{t.create}<Icon name="arrow-up-right" size={16} /></button></div> : !shownJobs.length && !error ? <div className="library-empty"><h2>{t.noMatches}</h2><button className="text-button" type="button" onClick={() => { setQuery(""); setStatus("all"); }}>{t.clear}</button></div> : <div className="library-rows">{shownJobs.map((item, index) => <article className="library-row" key={item.id} style={{ "--row-index": Math.min(index, 8) } as CSSProperties}><span className="library-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><button className="library-row-main" type="button" onClick={() => onOpen(item.id)}><span className="library-row-meta"><span className={`history-status ${item.status}`}><i />{t[item.status]}</span><span>{new Date(item.createdAt).toLocaleDateString(language === "zh" ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric" })}</span><span>{item.durationMs ? formatTime(item.durationMs) : item.source === "upload" ? t.upload : t.url}</span></span><h2>{item.title}</h2>{(item.summary || item.error) && <p className={item.error ? "row-error" : ""}>{item.status === "failed" && item.error ? translateServerError(item.error, language) : (item.summary || translateServerError(item.error, language))}</p>}{(item.status === "queued" || item.status === "processing") && <div className="library-progress"><span style={{ width: `${Math.min(100, Math.max(0, item.progress.percent))}%` }} /></div>}</button><div className="library-row-actions"><button className="library-open" type="button" aria-label={`${t.open}: ${item.title}`} onClick={() => onOpen(item.id)}><Icon name="arrow-up-right" size={21} /></button><button className="text-button" type="button" disabled={deletingId === item.id} onClick={() => void remove(item.id)}>{deletingId === item.id ? t.deleting : t.delete}</button></div></article>)}</div>}
+    </>}
   </section>;
 }

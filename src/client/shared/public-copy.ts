@@ -7,7 +7,7 @@ export interface PublicUseCase { title: string; text: string }
 export const publicCopy = {
   en: {
     h1: "Find the moment you need in a video.",
-    description: "Upload a video or paste a direct MP4 URL for summaries, chapters, and searchable subtitles. Jump from a result to the source to check or revisit it.",
+    description: "Upload a video or paste a direct MP4 URL for summaries, chapters, and searchable subtitles. Search the words you remember across your recent analyses and jump to the exact source moment.",
     login: "Continue with GitHub",
     loginNote: "Public profile only. No repository access requested.",
     loginUnavailable: "Sign-in is temporarily unavailable",
@@ -26,7 +26,7 @@ export const publicCopy = {
     steps: [
       { title: "Sign in with GitHub", text: "Web analysis uses your GitHub account so the library stays available in another browser." },
       { title: "Add a video and describe the result", text: "Upload a local file or paste a direct MP4 URL, then say what you want extracted. Course, meeting, and product presets can fill in a starting request." },
-      { title: "Review, search, and export", text: "Read the summary and chapters, search the subtitles, jump back to the source, then download Markdown, SRT, or custom JSON, CSV, and TXT." }
+      { title: "Review, search, and export", text: "Read summaries and chapters, or search your recent completed videos for words in original subtitles, frame descriptions, and tags. Jump back to the source, then export Markdown, SRT, or custom data." }
     ] satisfies PublicStep[],
     useCasesTitle: "What people use Koma for",
     useCases: [
@@ -61,7 +61,7 @@ export const publicCopy = {
       { title: "1. Sign in", text: "Open Koma and continue with GitHub. The site reads public profile information only. After sign-in, New analysis is where you add a video, and My videos keeps the history for that account." },
       { title: "2. Choose a source", text: "Upload a local video, or paste a direct MP4 URL. Signed download URLs are accepted. YouTube, Bilibili, and other platform pages or share links are not parsed." },
       { title: "3. Describe the result", text: "Write what you need in plain language. You can start from a lesson, interview or meeting, or product preset, add quick suggestions, and review any generated JSON fields before analysis." },
-      { title: "4. Read and check the result", text: "Koma uses speech and key frames to produce a summary, chapters, tags, subtitles, and structured data. Click a timestamp, subtitle, chapter, tag, or key frame to return to that moment. Check AI output against the source." },
+      { title: "4. Read and check the result", text: "Koma uses speech and key frames to produce a summary, chapters, tags, subtitles, and structured data. Click a timestamp, subtitle, chapter, tag, or key frame to return to that moment. In My videos, Find moments searches your latest 200 completed videos without requesting a model. Subtitle translation starts only when requested. Check AI output against the source." },
       { title: "5. Export or come back later", text: "Download Markdown, SRT, or custom JSON, CSV, and TXT. Sign in with the same GitHub account in another browser to reopen the library, retry a failed job when the source is still available, or delete your own files." }
     ] satisfies PublicStep[],
     guideNotesTitle: "Limits worth knowing before you start",
@@ -73,7 +73,7 @@ export const publicCopy = {
   },
   zh: {
     h1: "从视频里，找到你要的那一刻。",
-    description: "上传视频或粘贴 MP4 直链，获取摘要、章节和可搜索字幕。所有结果都能定位到原片，方便核对和回看。",
+    description: "上传视频或粘贴 MP4 直链，获取摘要、章节和可搜索字幕。在近期分析中搜索记得的关键词，直接定位原片中的对应时间。",
     login: "使用 GitHub 登录",
     loginNote: "只读取公开账号信息，不申请仓库权限。",
     loginUnavailable: "登录服务暂时不可用",
@@ -92,7 +92,7 @@ export const publicCopy = {
     steps: [
       { title: "使用 GitHub 登录", text: "网页分析使用 GitHub 账号，换个浏览器也能继续查看自己的资料库。" },
       { title: "放入视频并说明要求", text: "上传本地文件或粘贴 MP4 直链，再写下需要整理的内容。课程、会议和产品预设可以先填入一段起始要求。" },
-      { title: "查看、搜索并导出", text: "阅读摘要和章节，搜索字幕，跳回原片，然后下载 Markdown、SRT，或自定义 JSON、CSV 与 TXT。" }
+      { title: "查看、搜索并导出", text: "阅读摘要和章节，或在近期已完成的视频中搜索原始字幕、画面描述和标签。定位原片后，导出 Markdown、SRT 或自定义数据。" }
     ] satisfies PublicStep[],
     useCasesTitle: "可以用 Koma 整理这些视频",
     useCases: [
@@ -127,7 +127,7 @@ export const publicCopy = {
       { title: "1. 登录", text: "打开 Koma，使用 GitHub 登录。站点只读取公开账号信息。登录后，在「新建分析」中放入视频，「我的视频」保存该账号的历史记录。" },
       { title: "2. 选择视频来源", text: "上传本地视频，或粘贴 MP4 直链。可以使用带签名参数的下载地址。不解析 YouTube、哔哩哔哩等平台页面或分享链接。" },
       { title: "3. 说明想要的结果", text: "用平常的话写下需要整理的内容。可以从课程、访谈或会议、产品预设开始，补充快速选项，并在分析前检查生成的 JSON 字段。" },
-      { title: "4. 查看并核对结果", text: "Koma 结合语音和关键帧生成摘要、章节、标签、字幕和结构化数据。点击时间、字幕、章节、标签或关键帧，即可回到原片对应位置。请对照原片核实 AI 输出。" },
+      { title: "4. 查看并核对结果", text: "Koma 结合语音和关键帧生成摘要、章节、标签、字幕和结构化数据。点击时间、字幕、章节、标签或关键帧，即可回到原片对应位置。在「我的视频」选择「搜索视频内容」，可以搜索最近 200 个已完成的视频，不调用模型。字幕翻译由你主动触发。请对照原片核实 AI 输出。" },
       { title: "5. 导出或稍后继续", text: "下载 Markdown、SRT，或自定义 JSON、CSV 与 TXT。在其他浏览器使用同一 GitHub 账号登录，即可重新打开资料库；来源仍可用时可以重试失败任务，也可以删除自己的文件。" }
     ] satisfies PublicStep[],
     guideNotesTitle: "开始前需要知道的限制",

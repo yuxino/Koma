@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt } from "./workspace-utils.js";
+import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset } from "./workspace-utils.js";
 
 describe("workspace tools", () => {
   it("matches all query words across a title and summary within the selected status", () => {
@@ -38,4 +38,10 @@ describe("workspace tools", () => {
     expect(transcriptMatches(lines, "状")).toEqual([1]);
     expect(transcriptMatches(lines, " ")).toEqual([]);
   });
+});
+
+it("parses private replay moment only as a bounded millisecond offset", () => {
+  expect(momentOffset("?t=4000", 12000)).toBe(4000);
+  expect(momentOffset("?t=99999", 12000)).toBe(12000);
+  for (const search of ["?t=-1", "?t=NaN", "?t=1e8", "?t=1.5", "?t=abc", ""]) expect(momentOffset(search, 12000)).toBe(0);
 });

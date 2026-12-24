@@ -11,6 +11,7 @@ Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct M
 
 - Generate summaries, chapters, tags, subtitles, and key-frame descriptions. Click a result to jump to that moment in the video.
 - Search subtitles and export Markdown analysis or SRT subtitles. Define custom fields and generate JSON, CSV, Markdown, SRT, or TXT.
+- In My videos → Find moments, search original subtitles, chapters, key-frame captions, and tags across the latest 200 completed videos; select a timestamp to open the source at that moment. Keyword search uses saved results, not a model call. Subtitle translation starts only when requested.
 - Sign in with GitHub to view, search, retry, and delete your jobs across browsers. Signed-in users can paste their own API key to analyze with a personal model. The key stays in the browser and is not stored on the server or written to logs. A separate admin console configures the site default providers and keys.
 
 ## Quick start

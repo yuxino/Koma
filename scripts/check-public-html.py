@@ -263,7 +263,7 @@ def main():
         urls = [node.text for node in tree.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
         lastmods = [node.text for node in tree.findall("{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}lastmod")]
         check("sitemap.public-urls", tree.getroot().tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset" and len(urls) == 4 and set(urls) == PUBLIC_URLS, urls)
-        check("sitemap.lastmod", lastmods == ["2026-12-22"] * 4, lastmods)
+        check("sitemap.lastmod", lastmods == ["2026-12-24"] * 4, lastmods)
     except (OSError, ElementTree.ParseError):
         check("sitemap.valid-xml", False)
 

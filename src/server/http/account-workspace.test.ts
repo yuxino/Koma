@@ -100,6 +100,21 @@ describe("account workspace HTTP boundaries", () => {
     expect((await get("/api/admin/settings", cookieA)).status).toBe(401);
   });
 
+  it("finds original account moments, never other accounts or unclaimed legacy links", async () => {
+    const search = (cookie: string | undefined, query: unknown, extra = mutation) => fetch(`${baseUrl}/api/my/jobs/search`, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...extra }, body: JSON.stringify({ query }) });
+    expect((await search(undefined, "Private words")).status).toBe(401);
+    expect((await search(cookieA, "Private words", {} as typeof mutation)).status).toBe(403);
+    expect((await search(cookieA, "x".repeat(121))).status).toBe(400);
+    const response = await search(cookieA, "private words");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = await response.json() as { matches: Array<{ id: string; moments: unknown[] }> };
+    expect(body.matches).toEqual([{id: own, title: "KOMA Workspace Check Verification", createdAt: expect.any(Number), moments: [{kind:"transcript", text:"Private words", atMs:0}]}]);
+    expect(await (await search(cookieB, "Private words")).json()).toMatchObject({matches: []});
+    expect(await (await search(cookieA, "' OR 1=1 --")).json()).toMatchObject({matches: []});
+    expect(JSON.stringify(body)).not.toMatch(/storageKey|inputObjectKey|koma_session|Private video/);
+  });
+
   it.each(["", "/extraction", "/video", "/frames/frame.jpg", "/artifacts/0"])("gates every private resource %s and allows owner + admin", async (suffix) => {
     const anonymous = await get(`/api/jobs/${own}${suffix}`);
     expect(anonymous.status).toBe(404);

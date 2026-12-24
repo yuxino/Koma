@@ -273,3 +273,84 @@
   .app-shell.companion-ui.workspace-ui .welcome-main h1 { font-size: 32px; }
   .app-shell .welcome-sample-header, .app-shell .sample-transcript, .app-shell .sample-note { padding-inline: 12px; }
 }
+
+/* Evidence search follows the same clear hierarchy as the video library. */
+.app-shell.workspace-ui .library-view-switch { display:flex; gap:24px; border-bottom:1px solid var(--line); margin:0 0 16px; }
+.app-shell.workspace-ui .library-view-switch button { display:inline-flex; gap:8px; align-items:center; min-height:44px; border:0; border-radius:0; padding:0 2px; background:none; color:var(--ink-2); font-size:14px; font-weight:550; }
+.app-shell.workspace-ui .library-view-switch button[aria-pressed="true"] { box-shadow:inset 0 -2px var(--ink); color:var(--ink); font-weight:650; }
+.app-shell.workspace-ui .moment-workspace { padding:16px 0 48px; max-width:900px; }
+.app-shell.workspace-ui .moment-intro h2 { margin:0 0 7px; font-size:22px; }
+.app-shell.workspace-ui .moment-intro p { font-size:14px; line-height:1.7; color:var(--ink-2); margin:0 0 20px; }
+.app-shell.workspace-ui .moment-search-form { display:flex; gap:10px; align-items:stretch; }
+.app-shell.workspace-ui .moment-search-field { flex:1; display:flex; gap:10px; align-items:center; min-width:0; border:1px solid var(--line-strong); border-radius:6px; padding:0 12px; }
+.app-shell.workspace-ui .moment-search-field:focus-within { outline:2px solid var(--ink); outline-offset:2px; }
+.app-shell.workspace-ui .moment-search-field input { min-width:0; min-height:48px; flex:1; font-size:15px; border:0; box-shadow:none; outline:none; background:transparent; }
+.app-shell.workspace-ui .moment-search-field input:focus-visible { outline:none; }
+.app-shell.workspace-ui .moment-search-form button { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:9px; }
+.app-shell.workspace-ui .moment-empty { margin-top:24px; padding:40px 16px; border-block:1px solid var(--line); color:var(--ink-2); text-align:center; }
+.app-shell.workspace-ui .moment-empty h3 { margin:0 0 8px; color:var(--ink); font-size:18px; }
+.app-shell.workspace-ui .moment-empty p { margin:0 0 12px; font-size:14px; line-height:1.6; }
+.app-shell.workspace-ui .moment-count { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 20px; margin:24px 0 12px; font-size:13px; color:var(--ink-2); }
+.app-shell.workspace-ui .moment-count small { font-size:12px; }
+.app-shell.workspace-ui .moment-result { border:1px solid var(--line); border-radius:8px; margin:0 0 16px; overflow:hidden; }
+.app-shell.workspace-ui .moment-result header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 18px; background:var(--paper-2); }
+.app-shell.workspace-ui .moment-result header > div { min-width:0; }
+.app-shell.workspace-ui .moment-result header h3 { font-size:16px; margin:0 0 4px; overflow-wrap:anywhere; }
+.app-shell.workspace-ui .moment-result header time { color:var(--ink-2); font-size:12px; }
+.app-shell.workspace-ui .moment-result header button { display:inline-flex; align-items:center; gap:5px; min-height:44px; white-space:nowrap; }
+.app-shell.workspace-ui .moment-row { display:grid; grid-template-columns:56px minmax(0,1fr) 18px; gap:12px; align-items:center; text-align:left; width:100%; padding:14px 18px; border:0; border-radius:0; border-top:1px solid var(--line); background:#fff; color:var(--ink); min-height:64px; }
+.app-shell.workspace-ui .moment-row:hover { background:var(--paper-2); }
+.app-shell.workspace-ui .moment-row:focus-visible { outline:2px solid var(--ink); outline-offset:-3px; }
+.app-shell.workspace-ui .moment-row .moment-time { font-family:var(--font-mono); color:var(--ink-2); font-size:13px; font-variant-numeric:tabular-nums; }
+.app-shell.workspace-ui .moment-row small { display:block; font-size:12px; color:var(--ink-2); margin-bottom:4px; }
+.app-shell.workspace-ui .moment-row strong { display:block; font-size:14px; font-weight:500; line-height:1.65; overflow-wrap:anywhere; }
+.app-shell.workspace-ui .moment-row mark { padding:0 2px; background:#e6e6e3; color:var(--ink); font-weight:700; }
+.app-shell.workspace-ui .video-source-preview { margin-top:14px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.app-shell.workspace-ui .video-source-preview video { width:100%; display:block; max-height:250px; background:#1e1e1e; }
+.app-shell.workspace-ui .video-source-preview footer { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:8px 18px; padding:9px 12px; color:var(--ink-2); font-size:13px; }
+.app-shell.workspace-ui .video-source-preview footer button { min-height:44px; font-size:13px; }
+.app-shell.workspace-ui .video-source-preview p { margin:12px; color:var(--ink-2); font-size:13px; }
+.app-shell.workspace-ui .subtitle-toolbar .subtitle-translate-action { min-height:44px; border:1px solid var(--line-strong); color:var(--ink); background:#fff; border-radius:6px; padding:8px 12px; font-size:13px; font-weight:600; }
+.app-shell.workspace-ui .subtitle-toolbar .subtitle-translate-action:not(:disabled):hover { background:var(--paper-2); }
+.app-shell.workspace-ui .subtitle-toolbar .subtitle-translation-hint { grid-column:1/-1; color:var(--ink-2); font-size:12px; line-height:1.5; margin:0; }
+.app-shell.workspace-ui .result-layout .video-stage { scroll-margin-top:calc(var(--companion-header-height) + 12px); }
+.app-shell.workspace-ui .result-layout .video-subtitle { background:rgba(0,0,0,.86); border-radius:4px; text-shadow:none; padding:5px 11px; }
+@media (max-width:1120px) {
+  .app-shell.companion-ui.workspace-ui .transcript-panel { order:5; }
+  .app-shell.companion-ui.workspace-ui .summary-block { order:6; }
+  .app-shell.companion-ui.workspace-ui .chapters { order:7; }
+  .app-shell.companion-ui.workspace-ui .keyframe-panel { order:8; }
+  .app-shell.companion-ui.workspace-ui .tag-panel { order:9; }
+  .app-shell.companion-ui.workspace-ui .structured-panel { order:10; }
+  .app-shell.companion-ui.workspace-ui .artifact-panel { order:11; }
+  .app-shell.companion-ui.workspace-ui .stat-row { order:12; }
+  .app-shell.companion-ui.workspace-ui .result-layout { gap:18px; }
+  .app-shell.companion-ui.workspace-ui .result-layout .transcript-list { max-height:32vh; overflow:auto; }
+  .app-shell.companion-ui.workspace-ui .result-layout .stat-row { width:100%; }
+}
+@media (max-width:640px) {
+  .app-shell.workspace-ui .moment-workspace { padding-top:8px; }
+  .app-shell.workspace-ui .moment-intro h2 { font-size:19px; }
+  .app-shell.workspace-ui .moment-search-form { gap:8px; }
+  .app-shell.workspace-ui .moment-search-field { padding:0 8px; }
+  .app-shell.workspace-ui .moment-search-form button { padding-inline:13px; }
+  .app-shell.workspace-ui .moment-row { grid-template-columns:44px minmax(0,1fr) 16px; padding:12px; gap:9px; }
+  .app-shell.workspace-ui .moment-result header { padding:12px; gap:8px; }
+  .app-shell.workspace-ui .result-layout .transcript-panel { margin-top:0; }
+}
+
+.app-shell.companion-ui.workspace-ui .workspace-compose .drop-zone .drop-file-details { display:flex; flex-direction:column; align-items:center; gap:12px; min-width:0; max-width:100%; }
+.app-shell.companion-ui.workspace-ui .workspace-compose .drop-zone.has-file { display:grid; grid-template-columns:36px minmax(0,1fr); justify-items:start; align-items:center; text-align:left; gap:12px; padding:12px 14px; min-height:74px; border-style:solid; }
+.app-shell.companion-ui.workspace-ui .drop-zone.has-file .drop-icon { width:34px; height:34px; margin:0; }
+.app-shell.companion-ui.workspace-ui .drop-zone.has-file .drop-file-details { align-items:flex-start; gap:3px; }
+.app-shell.companion-ui.workspace-ui .drop-zone.has-file strong { font-size:14px; text-align:left; }
+.app-shell.companion-ui.workspace-ui .drop-zone.has-file small { font-size:12px; }
+.app-shell.workspace-ui .result-layout .subtitle-inline-error { padding:8px 12px; margin:10px 20px 0; border-left:2px solid #a44436; font-size:13px; line-height:1.5; color:#7b2c23; background:#fff7f4; }
+.app-shell.workspace-ui .result-layout .subtitle-toolbar select { min-height:44px; }
+
+.app-shell.companion-ui.workspace-ui .result-layout .subtitle-toolbar { border-top:1px solid var(--line); padding:12px 20px; }
+.app-shell.companion-ui.workspace-ui .result-layout .transcript-search { padding-top:12px; }
+.app-shell.companion-ui.workspace-ui .result-layout .result-utility-bar button { min-height:44px; }
+@media (max-width:1120px) {
+  .app-shell.companion-ui.workspace-ui .result-layout :is(.result-heading,.result-utility-bar,.video-stage,.transcript-panel,.summary-block,.chapters,.keyframe-panel,.tag-panel,.structured-panel,.artifact-panel,.stat-row) { align-self:stretch; width:100%; min-width:0; }
+}

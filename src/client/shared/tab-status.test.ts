@@ -288,6 +288,21 @@ describe("tab status controller", () => {
 });
 
 describe("foreground polling", () => {
+  it("adapts subsequent polling intervals without losing immediate focus refresh", () => {
+    vi.useFakeTimers();
+    const browser = createFakeBrowser(false);
+    let interval = 8000;
+    const poll = vi.fn(() => { interval = 60000; });
+    const stop = startForegroundPolling({ poll, intervalMs: () => interval, window: browser.window, document: browser.document, immediate: false });
+    vi.advanceTimersByTime(8000);
+    expect(poll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(59000);
+    expect(poll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    expect(poll).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("keeps polling in the background and immediately resyncs when the tab is shown", () => {
     vi.useFakeTimers();
     const browser = createFakeBrowser(true);

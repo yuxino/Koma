@@ -67,3 +67,11 @@ export function transcriptMatches(lines: readonly (ExportTranscriptLine & { orig
   const normalized = query.trim().toLocaleLowerCase();
   return normalized ? lines.flatMap((line, index) => `${line.text} ${line.originalText || ""}`.toLocaleLowerCase().includes(normalized) ? [index] : []) : [];
 }
+
+/** Private replay links may carry a finite millisecond position, never transcript text. */
+export function momentOffset(search: string, durationMs: number): number {
+  const value = new URLSearchParams(search).get("t");
+  if (value === null || !/^\d{1,12}$/.test(value)) return 0;
+  const offset = Number(value);
+  return Number.isFinite(durationMs) && durationMs > 0 ? Math.min(durationMs, offset) : 0;
+}

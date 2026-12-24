@@ -4,6 +4,8 @@
 type Language = "en" | "zh";
 
 const translations: Array<[RegExp, string]> = [
+  [/请输入 1–120 个字符的搜索词/, "Enter a search phrase of 1–120 characters."],
+  [/搜索正在进行，请稍后重试/, "A search is already running. Try again in a moment."],
   [/请先使用 GitHub 登录/, "Sign in with GitHub to continue."],
   [/用户请求校验失败/, "Refresh Koma and try again. Your account request could not be verified."],
   [/暂时无法保护旧任务的文件/, "The older files could not be made private. No jobs were moved. Please try again later."],
