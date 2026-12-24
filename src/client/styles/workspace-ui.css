@@ -465,3 +465,10 @@
 .app-shell .library-thumbnail img { display:block; width:100%; height:100%; object-fit:cover; }
 @media(max-width:760px) { .app-shell.workspace-ui .library-row {grid-template-columns:96px minmax(0,1fr) 44px; gap:10px;} }
 @media(max-width:430px) { .app-shell.workspace-ui .library-row {grid-template-columns:76px minmax(0,1fr) 36px; gap:8px;} .app-shell.workspace-ui .library-row h2{font-size:15px;} }
+@media(max-width:1120px) {
+  .app-shell.workspace-ui .result-layout .evidence-timeline { align-self:stretch; width:100%; min-width:0; }
+}
+@media(max-width:640px) {
+  .app-shell.workspace-ui .result-layout .result-heading { margin-bottom:4px; }
+  .app-shell.workspace-ui .result-layout .result-utility-bar { margin-bottom:2px; }
+}

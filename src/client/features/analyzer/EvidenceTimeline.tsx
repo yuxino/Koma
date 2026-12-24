@@ -23,6 +23,6 @@ export function EvidenceTimeline({ duration, current, chapters, frames, language
       <b className="evidence-playhead" style={{left:proportion(current,duration)+"%"}}/>
     </div>
     <label className="evidence-seek"><span>{zh ? "定位时间" : "Seek video"}</span><input type="range" aria-label={zh ? "定位时间" : "Seek video"} aria-valuetext={formatTime(current)} min="0" max={Math.floor(duration)} step={Math.min(100, Math.floor(duration)) || 1} value={Math.min(duration, Math.max(0,current))} onChange={event=>onSeek(Number(event.target.value))}/></label>
-    <div className="evidence-legend"><span>{zh ? "章节" : "Chapters"} <b>{chapters.length}</b></span><span>{zh ? "关键帧" : "Key frames"} <b>{frames.length}</b></span><span>{zh ? "时间单位：分:秒" : "Time: min:sec"}</span></div>
+    <div className="evidence-legend"><span>{zh ? "章节" : "Chapters"} <b>{chapters.length}</b></span><span>{zh ? "关键帧" : "Key frames"} <b>{frames.length}</b></span><span>{duration >= 3600000 ? (zh ? "时间单位：时:分:秒" : "Time: hr:min:sec") : (zh ? "时间单位：分:秒" : "Time: min:sec")}</span></div>
   </section>;
 }
