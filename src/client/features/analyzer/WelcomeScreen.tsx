@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PublicSample } from "./PublicSample.js";
 import { Icon } from "../../shared/Icon.js";
 import { copyFor } from "../../shared/public-copy.js";
 import { publicPath, REPOSITORY_URL } from "../../shared/public-site.js";
@@ -30,7 +31,7 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
       <div className="welcome-account-note"><p>{copy.accountNote}</p></div>
       <p className="welcome-guide-link"><a href={publicPath(language, "guide")}>{copy.guideCta}</a></p>
     </div>
-    <div className="welcome-capabilities">{copy.capabilities.map(([title, description]) => <div key={title}><div><h2>{title}</h2><p>{description}</p></div></div>)}</div>
+    <PublicSample language={language} />
     <section className="welcome-guide" aria-labelledby="welcome-steps-title">
       <h2 id="welcome-steps-title">{copy.stepsTitle}</h2>
       <ol>{copy.steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>

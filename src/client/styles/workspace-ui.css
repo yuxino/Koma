@@ -215,3 +215,61 @@
   .app-shell.companion-ui.workspace-ui .transcript-panel { order: 11; }
   .app-shell.companion-ui.workspace-ui .keyframe-panel { order: 12; }
 }
+
+/* Public-only, interactive example. All media and captions are self-authored. */
+.app-shell.companion-ui.workspace-ui .welcome-layout {
+  width: min(calc(100% - 80px), 1160px);
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 40px 56px;
+}
+.app-shell.companion-ui.workspace-ui .welcome-main { padding-top: 20px; }
+.app-shell.companion-ui.workspace-ui .welcome-main h1 {
+  max-width: 12em;
+  font-size: clamp(30px, 3.6vw, 52px);
+  font-weight: 650;
+  line-height: 1.23;
+}
+.app-shell.companion-ui.workspace-ui .welcome-sample {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+}
+.app-shell .welcome-sample-header {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 6px 14px; padding: 15px 18px; border-bottom: 1px solid var(--line);
+}
+.app-shell .welcome-sample-header h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.app-shell .welcome-sample-header > span { font-size: 12px; color: var(--ink-2); }
+.app-shell .sample-source { background: #262a2b; }
+.app-shell .sample-source video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.app-shell .sample-transcript { padding: 15px 18px 10px; }
+.app-shell .sample-transcript > label { font-size: 13px; font-weight: 650; display: block; margin-bottom: 8px; }
+.app-shell .sample-search { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; }
+.app-shell .sample-search:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.app-shell .sample-search input { min-width: 0; flex: 1; width: 100%; padding: 10px 0; background: transparent; border: 0; outline: none; color: var(--ink); font-size: 14px; }
+.app-shell .sample-search input:focus-visible { outline: none; }
+.app-shell .sample-search input::-webkit-search-cancel-button { display: none; }
+.app-shell .sample-search button { flex: 0 0 auto; border: 0; background: transparent; display: grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--ink-2); }
+.app-shell .sample-caption-list { margin-top: 8px; min-height: 132px; }
+.app-shell .sample-caption-list button { display: grid; grid-template-columns: 48px minmax(0, 1fr) 18px; align-items: center; gap: 8px; width: 100%; text-align: left; color: var(--ink); font-size: 13px; line-height: 1.5; padding: 8px 10px; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+.app-shell .sample-caption-list button:last-child { border-bottom: 0; }
+.app-shell .sample-caption-list button:hover, .app-shell .sample-caption-list button[aria-pressed="true"] { background: var(--paper-2); border-radius: 5px; }
+.app-shell .sample-caption-list button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--ink); font-weight: 650; }
+.app-shell .sample-caption-list time { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.app-shell .sample-empty { padding: 12px; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.app-shell .sample-source .sample-empty { margin: 0; color: #fff; }
+.app-shell .sample-export { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); background: transparent; border: 0; padding: 0; min-height: 44px; font-size: 13px; font-weight: 600; }
+.app-shell .sample-export:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app-shell .sample-note { padding: 12px 18px; margin: 0; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12px; line-height: 1.6; }
+@media (max-width: 800px) {
+  .app-shell.companion-ui.workspace-ui .welcome-layout { grid-template-columns: 1fr; gap: 28px; }
+  .app-shell.companion-ui.workspace-ui .welcome-main { padding-top: 0; }
+}
+@media (max-width: 640px) {
+  .app-shell.companion-ui.workspace-ui .welcome-layout { width: calc(100% - 32px); }
+  .app-shell.companion-ui.workspace-ui .welcome-main h1 { font-size: 32px; }
+  .app-shell .welcome-sample-header, .app-shell .sample-transcript, .app-shell .sample-note { padding-inline: 12px; }
+}
