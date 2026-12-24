@@ -7,7 +7,7 @@ export interface GithubSession {
   legacyJobCount?: number;
 }
 
-export function useGithubSession() {
+export function useGithubSession(expectedSession = false) {
   const [session, setSession] = useState<GithubSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -15,7 +15,11 @@ export function useGithubSession() {
   const [revision, setRevision] = useState(0);
   const requestRevision = useRef(0);
   const authenticatedRef = useRef(false);
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const expectedSessionRef = useRef(expectedSession);
+  const refresh = useCallback(() => {
+    setLoading(current => current || !authenticatedRef.current);
+    setRevision(value => value + 1);
+  }, []);
   const expire = useCallback(() => {
     requestRevision.current += 1;
     authenticatedRef.current = false;
@@ -30,12 +34,15 @@ export function useGithubSession() {
       if (fetching) return;
       fetching = true;
       const expectedRevision = requestRevision.current;
+      const timeout = AbortSignal.timeout(8000);
+      const signal = AbortSignal.any([controller.signal, timeout]);
       try {
-        const response = await fetch("/api/auth/session", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/auth/session", { cache: "no-store", signal });
         if (!response.ok) throw new Error("Session unavailable");
         const next = await response.json() as GithubSession;
-        if (!controller.signal.aborted && expectedRevision === requestRevision.current) {
-          if (authenticatedRef.current && !next.authenticated) setExpired(true);
+        if (!signal.aborted && expectedRevision === requestRevision.current) {
+          if ((authenticatedRef.current || expectedSessionRef.current) && !next.authenticated) setExpired(true);
+          expectedSessionRef.current = false;
           authenticatedRef.current = next.authenticated;
           setSession(next);
           setUnavailable(false);

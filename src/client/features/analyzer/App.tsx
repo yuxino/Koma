@@ -31,6 +31,7 @@ import { useTabExecutionStatus } from "../../shared/use-tab-status.js";
 import { Icon } from "../../shared/Icon.js";
 import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSession } from "./workspace-access.js";
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
+import { EvidenceTimeline } from "./EvidenceTimeline.js";
 import { useGithubSession } from "./github-session.js";
 import { downloadText, resultToMarkdown, transcriptMatches, momentOffset } from "./workspace-utils.js";
 import { SubtitleToolbar } from "./SubtitleToolbar.js";
@@ -224,7 +225,7 @@ const copy = {
     playThisMoment: "Play this moment",
     subtitlePanel: "Subtitles",
     subtitlePanelText: "One line at a time. Click any subtitle to jump back to it.",
-    playFrom: "Play from",
+    playFrom: "Jump to",
     noSpeech: "No usable speech was detected in this video.",
     remaining: "Saved in your workspace · private account access",
     close: "Close",
@@ -414,7 +415,7 @@ const copy = {
     playThisMoment: "播放这一刻",
     subtitlePanel: "字幕",
     subtitlePanelText: "每句一行，点击直接跳回对应位置。",
-    playFrom: "从",
+    playFrom: "跳转至",
     noSpeech: "这段视频没有识别到可用人声。",
     remaining: "保存在个人工作区 · 登录本人账号后可见",
     close: "关闭",
@@ -584,6 +585,7 @@ function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
 
 function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [language, setLanguage] = useState<Language>(() => initialLanguage ?? (typeof window === "undefined" ? "en" : preferredLanguage(window.location.pathname, window.localStorage.getItem("koma-language"), window.navigator.language)));
+  const [privateBootstrap] = useState(() => typeof document !== "undefined" && document.getElementById("root")?.dataset.sessionBootstrap === "private");
   const [pathname, setPathname] = useState(() => {
     if (typeof window === "undefined") return "/";
     const localizedJob = window.location.pathname.match(/^\/zh\/jobs\/([a-f0-9-]{20,64})\/?$/i);
@@ -597,8 +599,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const unknownPage = typeof window !== "undefined" && !isApplicationPath(pathname);
   const jobRoute = /^\/jobs\/[a-f0-9-]{20,64}\/?$/i.test(pathname);
   const t = copy[language];
-  const auth = useGithubSession();
+  const auth = useGithubSession(Boolean(privateBootstrap && isPublicEntry));
   const authenticated = Boolean(auth.session?.authenticated);
+  const restoringSession = !authenticated && !auth.session && (privateBootstrap || !isPublicEntry);
+  const sessionGate = restoringSession && (auth.loading || auth.unavailable);
   const [signingOut, setSigningOut] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [initialAnalysisConfig] = useState(() => loadAnalysisConfig({ getItem: () => null, setItem: () => undefined }));
@@ -717,8 +721,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     window.localStorage.setItem("koma-language", language);
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-koma-seo]").forEach((element) => element.remove());
-    document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !authenticated && !job && !showHistory && !unknownPage));
-  }, [language, isPublicEntry, authenticated, job?.id, showHistory, unknownPage]);
+    document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !privateBootstrap && !authenticated && !job && !showHistory && !unknownPage));
+  }, [language, isPublicEntry, privateBootstrap, authenticated, job?.id, showHistory, unknownPage]);
 
   useEffect(() => {
     if (authenticated && accountId === configAccountId) updateAnalysisDraft(accountStorage, currentAnalysisDraft);
@@ -1253,11 +1257,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
 
   const libraryActive = Boolean(job || showHistory);
 
+  if (sessionGate && !unknownPage) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={auth.loading}>{auth.loading ? <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复会话" : "Restoring session"}><span /></div> : <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法恢复会话" : "Couldn't restore your session"}</h1><p>{language === "zh" ? "连接可能暂时中断。重试不会退出账号。" : "The connection may be temporarily unavailable. Retrying won't sign you out."}</p><button type="button" onClick={auth.refresh}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section>}</main></div>;
+
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
     <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} />{isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
-      <AccountMenu language={language} session={auth.session} loading={auth.loading} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
+      <AccountMenu language={language} session={auth.session} loading={auth.loading && !authenticated} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
     </div></div></header>
 
     <main className="main-shell">
@@ -1370,6 +1376,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const initialMoment = momentOffset(typeof window === "undefined" ? "" : window.location.search, result.durationMs);
   const pendingSeek = useRef<{ atMs: number; play: boolean } | null>(initialMoment ? { atMs: initialMoment, play: false } : null);
   const [selectedFrame, setSelectedFrame] = useState(() => frameIndexAtTime(result.frames, initialMoment)); const [currentMs, setCurrentMs] = useState(initialMoment); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
+  const [resultView, setResultView] = useState<"transcript" | "overview" | "frames" | "exports">("transcript");
   const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>("original");
   const [translationTarget, setTranslationTarget] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
   const [translationRevision, setTranslationRevision] = useState(0);
@@ -1470,9 +1477,10 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     video.currentTime = pending.atMs / 1000;
     if (pending.play) video.play().catch(() => undefined);
   }
-  function syncToTime(atMs: number, shouldPlay = true) {
+  function syncToTime(atMs: number, shouldPlay = false) {
     const targetMs = Math.min(result.durationMs || atMs, Math.max(0, Number(atMs) || 0));
     pendingSeek.current = { atMs: targetMs, play: shouldPlay };
+    if (!shouldPlay) videoRef.current?.pause();
     setCurrentMs(targetMs);
     setSelectedFrame(frameIndexAtTime(result.frames, targetMs));
     applyPendingSeek();
@@ -1485,23 +1493,42 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     {resultNotice && <p className="result-notice" role="status">{resultNotice}</p>}
 
     <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onLoadedMetadata={applyPendingSeek} onTimeUpdate={followPlayback} onSeeked={followPlayback}>{trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
-    <div className="summary-block"><span><Glyph name="spark" size={15} />{t.aiSummary}</span><p>{result.summary}</p></div>
-    <section className="chapters"><div className="section-heading"><span>{t.chapters}</span><small>{result.chapters.length ? `${result.chapters.length} ${t.chaptersCount} · ${t.chaptersSub}` : ""}</small></div>{result.chapters.length ? <div className="chapter-list">{(result.chapters || []).map((chapter, index) => <button type="button" className="chapter" key={`${chapter.startMs}-${index}`} onClick={() => syncToTime(chapter.startMs)}><span className="chapter-rail"><strong>{index + 1}</strong><i>{formatTime(chapter.startMs)} – {formatTime(chapter.endMs)}</i></span><span className="chapter-body"><strong>{chapter.title}</strong><p>{chapter.summary}</p></span><Glyph name="arrow" size={18} /></button>)}</div> : <div className="chapter-empty">{t.noChapters}</div>}</section>
-    <section className="keyframe-panel" aria-label={t.frameTimeline}><div className="section-heading"><span>{t.keyFrameGallery}</span><small>{t.keyFrameGallerySub}</small></div><div className="frame-gallery">{result.frames.map((frame, index) => <button key={frame.url} type="button" aria-label={`${t.jumpTo} ${formatTime(frame.atMs)}: ${frame.caption || t.keyFrame}`} className={index === selectedFrame ? "active" : ""} onClick={() => { syncToTime(frame.atMs, false); setPreviewFrame(frame); }}><span className="frame-gallery-image"><img src={frame.url} alt={frame.caption || t.keyFrame} /><i>{formatTime(frame.atMs)}</i><em><Glyph name="zoom" size={14} />{t.clickToEnlarge}</em></span><strong>{frame.caption || `${t.keyFrame} ${index + 1}`}</strong></button>)}</div></section>
-    <section className="tag-panel"><div className="section-heading"><span>{t.contentTags}</span><small>{t.jumpTag}</small></div><div className="tag-list">{(result.tags || []).map((tag) => <button type="button" className="tag-chip" key={`${tag.category}-${tag.label}`} onClick={() => syncToTime(tag.atMs)}><span>{translateTagCategory(tag.category, language)}</span>{tag.label}<i>{formatTime(tag.atMs)}</i></button>)}</div></section>
-    {Object.prototype.hasOwnProperty.call(result, "extractedData") && <StructuredData data={result.extractedData} jobId={job.id} language={language} />}
-    {result.artifacts?.length ? <ArtifactPanel artifacts={result.artifacts} language={language} /> : null}
+    <EvidenceTimeline duration={result.durationMs} current={currentMs} chapters={result.chapters || []} frames={result.frames} language={language} onSeek={ms => syncToTime(ms, false)} />
     <div className="stat-row"><div><span>{t.duration}</span><strong>{formatTime(result.durationMs)}</strong></div><div><span>{t.frames}</span><strong>{result.frames.length}</strong></div><div><span>{t.subtitleLines}</span><strong>{displayCues.length}</strong></div><div><span>{t.autoDelete}</span><strong className="persistent-status">{t.replayReady}</strong></div></div>
   </div>
-  <aside className="transcript-panel"><div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
+  <aside className="transcript-panel result-inspector">
+    <nav className="result-view-switch" aria-label={language === "zh" ? "分析结果视图" : "Analysis views"}>{([
+      ["transcript", language === "zh" ? "字幕" : "Transcript"],
+      ["overview", language === "zh" ? "摘要章节" : "Overview"],
+      ["frames", language === "zh" ? "关键帧" : "Frames"],
+      ["exports", language === "zh" ? "数据导出" : "Data"]
+    ] as const).map(([view,label]) => <button key={view} type="button" aria-pressed={view === resultView} onClick={() => setResultView(view)}>{label}</button>)}</nav>
+    <div className="result-inspector-content" hidden={resultView !== "transcript"}>  <div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
 
     <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${Math.max(0, matchCursor + 1)} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
     <div className="transcript-list">{displayCues.length ? displayCues.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLineSet.has(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p>{bilingual && line.originalText && line.originalText !== line.text ? <p className="transcript-original">{line.originalText}</p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div>
     <SubtitleToolbar language={language} subtitleLanguage={subtitleLanguage} translationTarget={translationTarget} translationFailed={Boolean(subtitleError)} onApplyTranslation={applySubtitleTranslation} bilingual={bilingual} translating={translating} canExport={displayCues.length > 0} onLanguageChange={changeSubtitleLanguage} onBilingualChange={setBilingual} onExportSrt={() => exportNotes("srt")} onExportVtt={() => exportNotes("vtt")} />
     {subtitleError && <p className="subtitle-inline-error" role="alert">{subtitleError}</p>}
-    <div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div></aside>
+    <div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div>
 
-  {previewFrame && <FramePreview frame={previewFrame} onClose={() => setPreviewFrame(null)} onPlay={() => { syncToTime(previewFrame.atMs); setPreviewFrame(null); }} onPrevious={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index - 1 + result.frames.length) % result.frames.length]); }} onNext={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index + 1) % result.frames.length]); }} language={language} />}
+
+    </div>
+    <div className="result-inspector-content overview-inspector" hidden={resultView !== "overview"}>
+    <div className="summary-block"><span><Glyph name="spark" size={15} />{t.aiSummary}</span><p>{result.summary}</p></div>
+    <section className="chapters"><div className="section-heading"><span>{t.chapters}</span><small>{result.chapters.length ? `${result.chapters.length} ${t.chaptersCount} · ${t.chaptersSub}` : ""}</small></div>{result.chapters.length ? <div className="chapter-list">{(result.chapters || []).map((chapter, index) => <button type="button" className="chapter" key={`${chapter.startMs}-${index}`} onClick={() => syncToTime(chapter.startMs)}><span className="chapter-rail"><strong>{index + 1}</strong><i>{formatTime(chapter.startMs)} – {formatTime(chapter.endMs)}</i></span><span className="chapter-body"><strong>{chapter.title}</strong><p>{chapter.summary}</p></span><Glyph name="arrow" size={18} /></button>)}</div> : <div className="chapter-empty">{t.noChapters}</div>}</section>
+    <section className="tag-panel"><div className="section-heading"><span>{t.contentTags}</span><small>{t.jumpTag}</small></div><div className="tag-list">{(result.tags || []).map((tag) => <button type="button" className="tag-chip" key={`${tag.category}-${tag.label}`} onClick={() => syncToTime(tag.atMs)}><span>{translateTagCategory(tag.category, language)}</span>{tag.label}<i>{formatTime(tag.atMs)}</i></button>)}</div></section>
+    </div>
+    <div className="result-inspector-content frames-inspector" hidden={resultView !== "frames"}>
+    <section className="keyframe-panel" aria-label={t.frameTimeline}><div className="section-heading"><span>{t.keyFrameGallery}</span><small>{t.keyFrameGallerySub}</small></div><div className="frame-gallery">{result.frames.length === 0 && <p className="inspector-empty">{language === "zh" ? "这段视频没有生成关键帧。" : "No key frames were generated for this video."}</p>}{result.frames.map((frame, index) => <button key={frame.url} type="button" aria-label={`${t.jumpTo} ${formatTime(frame.atMs)}: ${frame.caption || t.keyFrame}`} className={index === selectedFrame ? "active" : ""} onClick={() => { syncToTime(frame.atMs, false); setPreviewFrame(frame); }}><span className="frame-gallery-image"><EvidenceImage key={frame.url} src={frame.url} alt={frame.caption || t.keyFrame} language={language} /><i>{formatTime(frame.atMs)}</i><em><Glyph name="zoom" size={14} />{t.clickToEnlarge}</em></span><strong>{frame.caption || `${t.keyFrame} ${index + 1}`}</strong></button>)}</div></section>
+    </div>
+    <div className="result-inspector-content data-inspector" hidden={resultView !== "exports"}>
+    {Object.prototype.hasOwnProperty.call(result, "extractedData") && <StructuredData data={result.extractedData} jobId={job.id} language={language} />}
+    {result.artifacts?.length ? <ArtifactPanel artifacts={result.artifacts} language={language} /> : null}
+      {!Object.prototype.hasOwnProperty.call(result, "extractedData") && !result.artifacts?.length && <p className="inspector-empty">{language === "zh" ? "本次分析没有额外的结构化数据或生成文件。仍可导出分析摘要和字幕。" : "No custom fields or generated files were requested for this analysis. You can still export the summary and subtitles."}</p>}
+    </div>
+  </aside>
+
+  {previewFrame && <FramePreview frame={previewFrame} onClose={() => setPreviewFrame(null)} onPlay={() => { syncToTime(previewFrame.atMs, true); setPreviewFrame(null); }} onPrevious={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index - 1 + result.frames.length) % result.frames.length]); }} onNext={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index + 1) % result.frames.length]); }} language={language} />}
   </section>;
 }
 
@@ -1526,6 +1553,8 @@ function StructuredData({ data, jobId, language }: { data: unknown; jobId: strin
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const json = JSON.stringify(data, null, 2) ?? "null";
+  const [raw, setRaw] = useState(false);
+  const entries = data && typeof data === "object" && !Array.isArray(data) ? Object.entries(data as Record<string, unknown>) : null;
   async function copyJson() {
     try {
       await navigator.clipboard.writeText(json);
@@ -1538,7 +1567,8 @@ function StructuredData({ data, jobId, language }: { data: unknown; jobId: strin
   }
   return <section className="structured-panel">
     <div className="section-heading"><span>{t.structuredData}</span><small>{t.structuredDataSub}</small></div>
-    <pre>{json}</pre>
+    <button className="text-button structured-view-toggle" type="button" aria-pressed={raw} onClick={() => setRaw(value => !value)}>{raw ? (language === "zh" ? "显示字段" : "Show fields") : (language === "zh" ? "原始 JSON" : "Raw JSON")}</button>
+    {raw || !entries?.length ? <pre>{json}</pre> : <dl className="structured-fields">{entries.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value == null ? "—" : typeof value === "object" ? <pre>{JSON.stringify(value, null, 2)}</pre> : String(value)}</dd></div>)}</dl>}
     <div className="structured-actions"><button type="button" onClick={copyJson}>{copied ? t.copied : t.copyJson}</button><button type="button" onClick={downloadJson}>{t.downloadJson}</button><a href={`/api/jobs/${jobId}/extraction`} target="_blank" rel="noreferrer">API</a></div>
     {copyError && <p className="form-error" role="alert">{language === "zh" ? "复制没有成功，可以直接下载 JSON 文件。" : "Could not copy. You can download the JSON file instead."}</p>}
   </section>;
@@ -1569,9 +1599,19 @@ function FramePreview({ frame, onClose, onPlay, onPrevious, onNext, language }: 
   }, []);
   return <div className="modal-backdrop" role="presentation" onClick={onClose}><div className="frame-preview" role="dialog" aria-modal="true" aria-label={t.framePreview} onClick={(event) => event.stopPropagation()}>
     <button ref={closeRef} className="modal-close" type="button" onClick={onClose} aria-label={t.close}><Icon name="close" size={20} /></button>
-    <div className="frame-preview-image"><img src={frame.url} alt={frame.caption || t.keyFrame} /><button className="frame-nav previous" type="button" onClick={onPrevious} aria-label={t.previousFrame}><Icon name="chevron-left" size={24} /></button><button className="frame-nav next" type="button" onClick={onNext} aria-label={t.nextFrame}><Icon name="chevron-right" size={24} /></button></div>
+    <div className="frame-preview-image"><EvidenceImage key={frame.url} src={frame.url} alt={frame.caption || t.keyFrame} language={language} eager /><button className="frame-nav previous" type="button" onClick={onPrevious} aria-label={t.previousFrame}><Icon name="chevron-left" size={24} /></button><button className="frame-nav next" type="button" onClick={onNext} aria-label={t.nextFrame}><Icon name="chevron-right" size={24} /></button></div>
     <div className="frame-preview-body"><span className="page-label">{t.framePreview} · {formatTime(frame.atMs)}</span><p>{frame.caption || t.keyFrame}</p><div className="frame-preview-actions"><a href={frame.url} target="_blank" rel="noreferrer">{t.openOriginal}</a><button className="primary-button" type="button" onClick={onPlay}><Glyph name="play" size={15} />{t.playThisMoment}</button></div></div>
   </div></div>;
+}
+
+function EvidenceImage({ src, alt, language, eager = false }: { src: string; alt: string; language: Language; eager?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const unavailable = language === "zh" ? "关键帧暂时不可用" : "Frame unavailable";
+  return <span className="evidence-image">
+    {failed ? <span className="evidence-image-fallback" role="status"><Glyph name="zoom" size={20} /><span>{unavailable}</span>{eager && <button type="button" onClick={() => { setAttempt(value => value + 1); setFailed(false); }}>{language === "zh" ? "重试图片" : "Retry image"}</button>}</span>
+      : <img key={attempt} src={src} alt={alt} width="320" height="180" loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
+  </span>;
 }
 
 function frameIndexAtTime(frames: Frame[], atMs: number): number { let nearest = 0; for (let index = 0; index < frames.length; index += 1) { if (frames[index].atMs > atMs) break; nearest = index; } return nearest; }

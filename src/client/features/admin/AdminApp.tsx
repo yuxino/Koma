@@ -159,6 +159,8 @@ export default function AdminApp() {
   const [language, setLanguage] = useState<Language>(() => window.localStorage.getItem("koma-language") === "zh" ? "zh" : "en");
   const t = copy[language];
   const [session, setSession] = useState<AdminSession | null>(null);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionRetry, setSessionRetry] = useState(0);
   const [password, setPassword] = useState("");
   const [settings, setSettings] = useState<ProviderSettings | null>(null);
   const [forms, setForms] = useState<Record<StageName, ProviderForm> | null>(null);
@@ -184,10 +186,14 @@ export default function AdminApp() {
   }, [language]);
 
   useEffect(() => {
-    void fetchJson<AdminSession>("/api/admin/session")
-      .then((value) => { setSession(value); if (value.authenticated) void loadDashboard(); })
-      .catch((cause) => { setError(messageOf(cause)); setSession({ enabled: false, authenticated: false }); });
-  }, []);
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+    setSessionError(false);
+    void readAdminSession(signal)
+      .then((value) => { if (!controller.signal.aborted) { setSession(value); if (value.authenticated) void loadDashboard(); } })
+      .catch(() => { if (!controller.signal.aborted) setSessionError(true); });
+    return () => controller.abort();
+  }, [sessionRetry]);
 
   useEffect(() => {
     if (!session?.authenticated) return undefined;
@@ -222,9 +228,17 @@ export default function AdminApp() {
       setJobs(nextJobs.jobs);
       setUsers(nextUsers.users);
     } catch (cause) {
-      if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
+      if (cause instanceof HttpError && cause.status === 401) void confirmSessionExpiry();
       setError(messageOf(cause));
     }
+  }
+
+  async function confirmSessionExpiry() {
+    try {
+      const next = await readAdminSession(AbortSignal.timeout(8000));
+      // A malformed/transient response is not evidence of expiry.
+      if (!next.authenticated) setSession(next);
+    } catch { /* keep the current view; protected API access is still denied */ }
   }
 
   async function loadJobs() {
@@ -237,7 +251,7 @@ export default function AdminApp() {
       setUsers(nextUsers.users);
       setExpandedJobId((current) => current && nextJobs.jobs.some((job) => job.id === current && job.mediaAvailable) ? current : null);
     } catch (cause) {
-      if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
+      if (cause instanceof HttpError && cause.status === 401) void confirmSessionExpiry();
     }
   }
 
@@ -291,7 +305,7 @@ export default function AdminApp() {
     try {
       setJobDetail(await fetchJson<AdminJobDetail>(`/api/admin/jobs/${encodeURIComponent(id)}`));
     } catch (cause) {
-      if (cause instanceof HttpError && cause.status === 401) setSession((current) => current ? { ...current, authenticated: false } : current);
+      if (cause instanceof HttpError && cause.status === 401) void confirmSessionExpiry();
       setDetailError(messageOf(cause));
     } finally { setDetailLoading(false); }
   }
@@ -324,11 +338,12 @@ export default function AdminApp() {
   const visibleJobs = useMemo(() => filterAdminJobs(jobs, { query: jobQuery, status: statusFilter, userId: userFilter }), [jobs, jobQuery, statusFilter, userFilter]);
   const videoLabels = { missing: t.videoMissing, loading: t.videoLoading, unsupported: t.videoUnsupported, unauthorized: t.videoUnauthorized, failed: t.videoFailed };
 
+  if (session === null) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={!sessionError}>{sessionError ? <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法读取管理员会话" : "Couldn't restore administrator session"}</h1><p>{language === "zh" ? "连接可能暂时中断，请重试。" : "The connection may be temporarily unavailable. Please retry."}</p><button type="button" onClick={() => setSessionRetry(value => value + 1)}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section> : <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复管理员会话" : "Restoring administrator session"}><span /></div>}</main></div>;
+
   return <div className="admin-shell">
-    <header className="site-header"><div className="header-inner"><a className="admin-brand" href="/"><img src="/koma-family-logo.png" alt="" /><span><strong>Koma</strong><small>{t.console}</small></span></a><div className="header-actions"><button className="header-button" type="button" onClick={() => setLanguage(language === "en" ? "zh" : "en")}>{t.language}</button>{session?.authenticated && <button className="header-button" type="button" onClick={logout}>{t.logout}</button>}<a className="header-button" href="/">{t.back}</a></div></div></header>
-    {session === null ? <main className="admin-centered"><div className="admin-loader" /></main>
-      : !session.enabled ? <main className="admin-centered"><AdminMessage title={t.disabled} text={t.disabledText} /></main>
-      : !session.authenticated ? <main className="admin-centered"><form className="admin-login" onSubmit={login}><img src="/koma-family-logo.png" alt="" /><span>{t.console}</span><h1>{t.loginTitle}</h1><p>{t.loginText}</p><label><strong>{t.password}</strong><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus required /></label><button className="primary-button" type="submit" disabled={busy}>{busy ? t.signingIn : t.signIn}</button>{error && <p className="admin-error" role="alert">{error}</p>}</form></main>
+    <header className="site-header"><div className="header-inner"><a className="admin-brand" href="/"><img src="/koma-family-logo-256.webp" alt="" width="256" height="256" decoding="async" /><span><strong>Koma</strong><small>{t.console}</small></span></a><div className="header-actions"><button className="header-button" type="button" onClick={() => setLanguage(language === "en" ? "zh" : "en")}>{t.language}</button>{session?.authenticated && <button className="header-button" type="button" onClick={logout}>{t.logout}</button>}<a className="header-button" href="/">{t.back}</a></div></div></header>
+    {!session.enabled ? <main className="admin-centered"><AdminMessage title={t.disabled} text={t.disabledText} /></main>
+      : !session.authenticated ? <main className="admin-centered"><form className="admin-login" onSubmit={login}><img src="/koma-family-logo-256.webp" alt="" width="256" height="256" decoding="async" /><span>{t.console}</span><h1>{t.loginTitle}</h1><p>{t.loginText}</p><label><strong>{t.password}</strong><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus required /></label><button className="primary-button" type="submit" disabled={busy}>{busy ? t.signingIn : t.signIn}</button>{error && <p className="admin-error" role="alert">{error}</p>}</form></main>
       : <main className="admin-main">
         <section className="admin-heading"><div><span>{t.console}</span><h1>{t.title}</h1><p>{t.subtitle}</p></div><div className="admin-source"><i className={settings?.source === "admin" ? "online" : ""} /><span>{settings?.source === "admin" ? t.sourceAdmin : t.sourceEnvironment}<small>{settings?.updatedAt ? formatDate(settings.updatedAt, language) : "—"}</small></span></div></section>
         <section className="admin-stats"><Stat value={stats.active} label={t.active} /><Stat value={stats.failed} label={t.failed} danger={stats.failed > 0} /><Stat value={stats.total} label={t.total} /><Stat value={stats.users} label={t.usersCount} /><Stat value={settings ? `${settings.providers.asr.provider} + ${settings.providers.vision.provider}` : "—"} label={t.pipeline} wide /></section>
@@ -461,6 +476,12 @@ function stagePayload(value: ProviderForm) {
 
 function adminHeaders(): HeadersInit {
   return { "content-type": "application/json", "x-koma-admin": "1" };
+}
+
+async function readAdminSession(signal: AbortSignal): Promise<AdminSession> {
+  const session = await fetchJson<AdminSession>("/api/admin/session", { signal });
+  if (typeof session?.enabled !== "boolean" || typeof session?.authenticated !== "boolean") throw new Error("Session unavailable");
+  return session;
 }
 
 async function fetchJson<T = unknown>(url: string, init?: RequestInit): Promise<T> {

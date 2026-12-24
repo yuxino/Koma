@@ -608,6 +608,7 @@ async function accountHistoryRecord(record: AccountJobHistoryRecord) {
     sourceTitle: record.title,
     retryable: Boolean(job && await canRetryJob(job)),
     summary: record.resultSummary || null,
+    thumbnailUrl: record.status === "done" && record.thumbnailFilename && basename(record.thumbnailFilename) === record.thumbnailFilename ? `/api/jobs/${encodeURIComponent(record.id)}/frames/${encodeURIComponent(record.thumbnailFilename)}` : null,
     durationMs: record.durationMs || null
   };
 }

@@ -62,6 +62,19 @@ describe("public document routes", () => {
     expect(withCookie.body).toBe(body);
   });
 
+  it.each(["/", "/zh/"])("uses a private neutral shell for a session hint at %s", async url => {
+    for (const method of ["GET", "HEAD"] as const) {
+      const anonymous = await app.inject({ method, url });
+      expect(anonymous.headers.vary).toContain("Cookie");
+      const response = await app.inject({ method, url, headers: { cookie: "koma_session=" + "a".repeat(43) } });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers.vary).toContain("Cookie");
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.headers["x-robots-tag"]).toBe(PRIVATE_ROBOTS);
+      expect(response.body).toBe(method === "GET" ? PRIVATE_APP : "");
+    }
+  });
+
   it.each([["/zh", "/zh/"], ["/en", "/"], ["/en/", "/"], ["/index.html", "/"], ["/zh/index.html", "/zh/"], ["/guide", "/guide/"], ["/zh/guide", "/zh/guide/"], ["/guide/index.html", "/guide/"], ["/zh/guide/index.html", "/zh/guide/"]])("redirects the alias %s to %s", async (url, target) => {
     for (const method of ["GET", "HEAD"] as const) {
       const response = await app.inject({ method, url: `${url}?auth=expired` });

@@ -25,13 +25,13 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
   const target = typeof window !== "undefined" && window.location.pathname.startsWith("/jobs/") ? window.location.pathname : publicPath(language);
   const loginUrl = `/api/auth/github?returnTo=${encodeURIComponent(target)}`;
   return <section className="welcome-layout" aria-labelledby="welcome-title">
-    <div className="welcome-main"><h1 id="welcome-title">{copy.h1}</h1><p className="welcome-description">{copy.description}</p>
-      <div className="welcome-login">{enabled && !unavailable ? <a className="primary-button github-login" href={loginUrl}><GithubMark />{copy.login}</a> : <div className="login-unavailable"><strong>{copy.loginUnavailable}</strong><button className="text-button" type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={15} /></button></div>}<small>{copy.loginNote}</small></div>
+    <div className="welcome-main"><div className="welcome-hero-copy"><h1 id="welcome-title">{copy.h1}</h1><p className="welcome-description">{copy.description}</p></div>
+      <div className="welcome-conversion"><div className="welcome-login">{enabled && !unavailable ? <a className="primary-button github-login" href={loginUrl}><GithubMark />{copy.login}</a> : <div className="login-unavailable"><strong>{copy.loginUnavailable}</strong><button className="text-button" type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={15} /></button></div>}<small>{copy.loginNote}</small></div>
       {(expired || callbackError || error) && <div className="welcome-error" role="alert">{(expired || authError === "expired") ? copy.sessionExpired : authError === "unavailable" ? copy.authUnavailable : callbackError ? copy.authIncomplete : error}</div>}
-      <div className="welcome-account-note"><p>{copy.accountNote}</p></div>
-      <p className="welcome-guide-link"><a href={publicPath(language, "guide")}>{copy.guideCta}</a></p>
+      <p className="welcome-guide-link"><a href={publicPath(language, "guide")}>{copy.guideCta}</a></p></div>
     </div>
     <PublicSample language={language} />
+    <p className="welcome-session-note">{copy.accountNote}</p>
     <section className="welcome-guide" aria-labelledby="welcome-steps-title">
       <h2 id="welcome-steps-title">{copy.stepsTitle}</h2>
       <ol>{copy.steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>

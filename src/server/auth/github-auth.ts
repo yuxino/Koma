@@ -6,8 +6,8 @@ import {
 
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const LOGIN_SECONDS = 10 * 60;
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const SESSION_COOKIE = "koma_session";
+import { SESSION_COOKIE, TOKEN_PATTERN, readTokenCookie } from "./session-cookie.js";
+
 const LOGIN_COOKIE = "koma_oauth";
 
 export function githubAuthEnabled(): boolean {
@@ -108,13 +108,4 @@ export function clearGithubLoginCookie(secure: boolean): string { return cookie(
 function randomToken(): string { return randomBytes(32).toString("base64url"); }
 function cookie(name: string, value: string, maxAge: number, secure: boolean): string {
   return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
-}
-function readTokenCookie(header: string | undefined, name: string): string | null {
-  for (const part of String(header || "").split(";")) {
-    const index = part.indexOf("=");
-    if (index < 0 || part.slice(0, index).trim() !== name) continue;
-    const token = part.slice(index + 1).trim();
-    return TOKEN_PATTERN.test(token) ? token : null;
-  }
-  return null;
 }
