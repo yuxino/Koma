@@ -6,135 +6,111 @@ export interface PublicUseCase { title: string; text: string }
 
 export const publicCopy = {
   en: {
-    h1: "Find the moment you need in a video.",
-    description: "Upload a video or paste a direct MP4 URL for summaries, chapters, and searchable subtitles. Search the words you remember across your recent analyses and jump to the exact source moment.",
+    h1: "Search captions. Jump to the clip.",
+    description: "Upload a video to get searchable captions, a summary and chapters.",
     login: "Continue with GitHub",
     loginNote: "Public profile only. No repository access requested.",
-    loginUnavailable: "Sign-in is temporarily unavailable",
+    loginUnavailable: "Sign-in is temporarily unavailable.",
     checkAgain: "Check again",
     sessionExpired: "Your session expired. Sign in again to return to your videos.",
-    authUnavailable: "GitHub sign-in could not be reached. Please try again shortly.",
+    authUnavailable: "GitHub sign-in is unavailable. Please try again shortly.",
     authIncomplete: "Sign-in wasn’t completed. Please try GitHub again.",
-    accountNote: "Your videos and analysis history are saved to your account. Sign in with the same GitHub account to access them in another browser.",
     guideCta: "How to use Koma",
-    capabilities: [
-      ["Summaries and chapters", "Read a summary and browse the video by chapter."],
-      ["Search and replay", "Search a line and jump straight to where it happened."],
-      ["Download the results", "Download your summary, subtitles, and custom data."]
-    ] as const,
-    stepsTitle: "How to start",
+    stepsTitle: "Turn a video into notes",
     steps: [
-      { title: "Sign in with GitHub", text: "Web analysis uses your GitHub account so the library stays available in another browser." },
-      { title: "Add a video and describe the result", text: "Upload a local file or paste a direct MP4 URL, then say what you want extracted. Course, meeting, and product presets can fill in a starting request." },
-      { title: "Review, search, and export", text: "Read summaries and chapters, or search your recent completed videos for words in original subtitles, frame descriptions, and tags. Jump back to the source, then export Markdown, SRT, or custom data." }
+      { title: "Choose a video", text: "Sign in with GitHub, then upload a file or paste a direct MP4 link." },
+      { title: "Tell Koma what to find", text: "Ask for a list of decisions, for example. Leave this blank for a general summary." },
+      { title: "Check the source", text: "Click a caption to replay the scene. Save your notes as Markdown or download SRT subtitles." }
     ] satisfies PublicStep[],
-    useCasesTitle: "What people use Koma for",
+    useCasesTitle: "What to ask Koma",
     useCases: [
-      { title: "Lessons and talks", text: "Turn a lecture into a topic summary, key concepts, timestamped examples, and a short study outline." },
-      { title: "Interviews and meetings", text: "Separate topics, then collect viewpoints, decisions, action items, and owners with timestamps." },
-      { title: "Product videos", text: "List products, features, prices, use cases, and first appearance times, and keep spoken claims distinct from what the video shows." }
+      { title: "Lessons", text: "List each concept, an example and the timestamp." },
+      { title: "Meetings", text: "What did we decide? Who’s responsible for each task?" },
+      { title: "Product videos", text: "List each product, its price and when it first appears." }
     ] satisfies PublicUseCase[],
-    faqTitle: "Questions about Koma",
+    faqTitle: "Common questions",
     faq: [
-      { question: "What is Koma?", answer: "Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, key frames, and structured data." },
-      { question: "Which videos can I analyze?", answer: "Upload a local video, or paste a directly downloadable HTTP(S) MP4 URL, including signed URLs. Platform pages, share links, and videos that need a login or subscription are not supported. Defaults are 500 MB and 15 minutes; a site can set different limits." },
-      { question: "Do I need to sign in?", answer: "You can try the scripted sample without signing in. To analyze your own video, sign in with GitHub. Login only reads public profile information and does not request repository access." },
-      { question: "What results does Koma produce?", answer: "Summaries, chapters, tags, subtitles, key-frame descriptions, and optional custom fields. Search a subtitle line or click a timestamp, chapter, tag, or key frame to return to that moment in the source video. AI output can be inaccurate; check it against the source." },
-      { question: "Can I export the results?", answer: "Yes. Export Markdown analysis and SRT subtitles, or define custom fields and download JSON, CSV, Markdown, SRT, or TXT." },
-      { question: "Where are videos processed and stored?", answer: "During analysis, audio is sent to the speech service, and key frames plus subtitle context are sent to the vision service. New jobs are visible to you and administrators. Videos and results stay until you or an administrator deletes them." },
-      { question: "Can I use my own model key?", answer: "Signed-in users can paste their own API key. The key stays in the browser and is sent only with an analysis request. It is not stored on the server or written to logs." },
-      { question: "Can I self-host Koma?", answer: "Yes. Self-hosting requires Node.js 22.13 or newer, GitHub sign-in, and speech and vision providers. Unconfigured providers produce mock output. Setup notes are in the GitHub repository." }
+      { question: "Which videos can I analyze?", answer: "Upload a local file or use a direct MP4 download link. Signed URLs work. Platform pages, share links and videos behind a login do not. The default limits are 500 MB and 15 minutes." },
+      { question: "Do I need to sign in?", answer: "Try the sample without an account. Sign in with GitHub to analyze your own videos and access them on another device." },
+      { question: "How do I check the results?", answer: "Click a caption, chapter, tag or key frame to check it against the original video. AI can miss details." },
+      { question: "What can I export?", answer: "Download Markdown notes and SRT subtitles. Custom fields can also be exported as JSON, CSV or TXT." },
+      { question: "Who can see my videos?", answer: "Only you and site administrators can open new jobs. Audio goes to the speech service. Key frames and captions go to the vision service. Videos and results stay until you or an administrator deletes them. Download links work until they expire." },
+      { question: "Can I use my own API key?", answer: "Yes. Your browser stores the key and sends it only with your analysis requests. The server does not save or log it." },
+      { question: "Can I host Koma myself?", answer: "Yes. You’ll need Node.js 22.13 or newer and GitHub sign-in. Set up speech and vision providers for real results. See the setup guide on GitHub." }
     ] satisfies PublicFaqItem[],
-    privacySummary: "Usage limits and data privacy",
-    privacyTitle: "How videos and data are handled",
-    privacyText: "During analysis, audio is sent to the speech service, and key frames plus subtitle context are sent to the vision service. Videos and results stay until you or an administrator deletes them. Replay requires your signed-in account. Issued download links remain usable until they expire.",
-    privacyLink: "Data and privacy details",
-    limitsTitle: "Limits",
-    limitsText: "Sign in with GitHub to analyze a video. Uploads default to 500 MB and 15 minutes, subject to this site's settings. Only local uploads and downloadable MP4 URLs are accepted. Third-party platform pages, share links, and login-protected media are not supported. After signing in, you can paste your own model API key; it stays in this browser.",
+    privacyText: "During analysis, audio is sent to the speech service and key frames plus subtitle context to the vision service. Videos and results stay until you or an administrator deletes them. Replay requires your signed-in account. Issued download links remain usable until they expire.",
+    privacyLink: "Data and privacy",
+    limitsText: "Sign in with GitHub to analyze a local video or a directly downloadable MP4. The default limits are 500 MB and 15 minutes, subject to this site's settings. Platform pages, share links and login-protected media are not supported.",
     sourceLink: "Source and setup guide",
-    help: "Help",
     issues: "Report an issue",
     guideTitle: "How to use Koma",
-    guideIntro: "Koma turns a local video or a direct MP4 URL into a summary you can search, check against the source, and export.",
-    guideStart: "Open the Koma home page",
+    guideIntro: "Find “checkout” in a design meeting and download the captions.",
     guideSections: [
-      { title: "1. Sign in", text: "Open Koma and continue with GitHub. The site reads public profile information only. After sign-in, New analysis is where you add a video, and My videos keeps the history for that account." },
-      { title: "2. Choose a source", text: "Upload a local video, or paste a direct MP4 URL. Signed download URLs are accepted. YouTube, Bilibili, and other platform pages or share links are not parsed." },
-      { title: "3. Describe the result", text: "Write what you need in plain language. You can start from a lesson, interview or meeting, or product preset, add quick suggestions, and review any generated JSON fields before analysis." },
-      { title: "4. Read and check the result", text: "Koma uses speech and key frames to produce a summary, chapters, tags, subtitles, and structured data. Click a timestamp, subtitle, chapter, tag, or key frame to return to that moment. In My videos, Find moments searches your latest 200 completed videos without requesting a model. Subtitle translation starts only when requested. Check AI output against the source." },
-      { title: "5. Export or come back later", text: "Download Markdown, SRT, or custom JSON, CSV, and TXT. Sign in with the same GitHub account in another browser to reopen the library, retry a failed job when the source is still available, or delete your own files." }
+      { title: "1. Sign in", text: "Continue with GitHub, then open New analysis. Koma only reads your public profile." },
+      { title: "2. Choose a video", text: "Upload a file or paste a direct MP4 link. Signed download links work. YouTube and Bilibili pages do not." },
+      { title: "3. Describe the result", text: "Try “List the buttons to change and why.” Or start with a template. For a table, choose your columns before you run the analysis." },
+      { title: "4. Find a moment", text: "Search the captions for “checkout” and click the match to jump to 0:04. Chapters, tags and key frames also link to the source. For translated captions, choose a language." },
+      { title: "5. Export your notes", text: "Save notes as Markdown or captions as SRT. For custom fields, you can also choose JSON, CSV or TXT. In My videos, Find moments searches the last 200 completed videos without using a model." }
     ] satisfies PublicStep[],
-    guideNotesTitle: "Limits worth knowing before you start",
+    guideNotesTitle: "Usage limits",
     guideNotes: [
-      "A public Koma site needs GitHub sign-in for web analysis. The local command-line tool can run without a GitHub account.",
-      "Real subtitles need a speech provider. Summaries, frame analysis, and custom output need a vision provider. If those services are not configured, the site uses mock output.",
-      "Download links you generate stay usable until they expire. Copies that were already downloaded or cached cannot be recalled."
+      "The web app requires GitHub sign-in. The local command-line tool works without an account.",
+      "Without speech or vision providers, Koma uses sample data for the missing service.",
+      "Download links stay usable until they expire. Deleting a video cannot recall copies already downloaded."
     ]
   },
   zh: {
-    h1: "从视频里，找到你要的那一刻。",
-    description: "上传视频或粘贴 MP4 直链，获取摘要、章节和可搜索字幕。在近期分析中搜索记得的关键词，直接定位原片中的对应时间。",
+    h1: "搜视频字幕，跳到那一秒。",
+    description: "上传视频，自动生成字幕、摘要和章节。",
     login: "使用 GitHub 登录",
     loginNote: "只读取公开账号信息，不申请仓库权限。",
-    loginUnavailable: "登录服务暂时不可用",
+    loginUnavailable: "登录服务暂时不可用。",
     checkAgain: "重新检查",
-    sessionExpired: "登录已过期。重新登录后，就能继续查看自己的视频。",
-    authUnavailable: "GitHub 登录暂时没有连接成功，请稍后重试。",
-    authIncomplete: "这次登录没有完成，请重新通过 GitHub 登录。",
-    accountNote: "视频和分析记录保存在你的账号下。换个浏览器，用同一个 GitHub 账号登录即可查看。",
+    sessionExpired: "登录已过期。请重新登录，继续查看自己的视频。",
+    authUnavailable: "暂时无法连接 GitHub，请稍后重试。",
+    authIncomplete: "登录未完成，请重新通过 GitHub 登录。",
     guideCta: "如何使用 Koma",
-    capabilities: [
-      ["先看摘要和章节", "摘要与章节，帮助你快速了解内容和脉络。"],
-      ["搜索字幕，回到原片", "搜索字幕，点一下就回到原片中的那一刻。"],
-      ["下载分析结果", "摘要、字幕、自定义数据，下载后继续使用。"]
-    ] as const,
-    stepsTitle: "如何开始",
+    stepsTitle: "把视频整理成笔记",
     steps: [
-      { title: "使用 GitHub 登录", text: "网页分析使用 GitHub 账号，换个浏览器也能继续查看自己的资料库。" },
-      { title: "放入视频并说明要求", text: "上传本地文件或粘贴 MP4 直链，再写下需要整理的内容。课程、会议和产品预设可以先填入一段起始要求。" },
-      { title: "查看、搜索并导出", text: "阅读摘要和章节，或在近期已完成的视频中搜索原始字幕、画面描述和标签。定位原片后，导出 Markdown、SRT 或自定义数据。" }
+      { title: "选个视频", text: "用 GitHub 登录后，上传本地文件或粘贴 MP4 直链。" },
+      { title: "写下你的要求", text: "比如「列出会上定下的事」。只想看摘要，留空就行。" },
+      { title: "回看原片，导出笔记", text: "点字幕跳回原片核对。笔记存成 Markdown，字幕下载成 SRT。" }
     ] satisfies PublicStep[],
-    useCasesTitle: "可以用 Koma 整理这些视频",
+    useCasesTitle: "可以这样问 Koma",
     useCases: [
-      { title: "课程和讲解", text: "按主题归纳知识点，解释关键概念，列出带时间点的例子，并整理一份复习提纲。" },
-      { title: "访谈和会议", text: "区分主要话题，提取各方观点、已作出的决定、待办事项与负责人，并用时间点标注依据。" },
-      { title: "产品视频", text: "列出产品、卖点、价格、使用场景和首次出现时间，并区分口头主张与画面中实际展示的内容。" }
+      { title: "课程", text: "列出知识点、例子和对应的时间。" },
+      { title: "会议", text: "会上定了哪几件事？谁负责跟进？" },
+      { title: "产品视频", text: "把商品名、价格和首次出镜时间列成表。" }
     ] satisfies PublicUseCase[],
-    faqTitle: "关于 Koma 的常见问题",
+    faqTitle: "常见问题",
     faq: [
-      { question: "Koma 是什么？", answer: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，即可获得摘要、可搜索字幕、章节、关键帧和结构化数据。" },
-      { question: "可以分析哪些视频？", answer: "可以上传本地视频，或粘贴可直接下载的 HTTP(S) MP4 直链，签名参数也可以。不解析平台页面、分享链接，以及需要登录或会员权限的视频。默认限制为 500 MB、15 分钟，站点可以另行配置。" },
-      { question: "必须登录吗？", answer: "无需登录即可体验首页的脚本示例。分析自己的视频需要使用 GitHub 登录。登录只读取公开账号信息，不申请仓库权限。" },
-      { question: "会得到哪些结果？", answer: "摘要、章节、标签、字幕、关键帧描述，以及可选的自定义字段。可以搜索字幕，或点击时间、章节、标签、关键帧回到原片对应位置。AI 输出可能有误，请对照原片核实。" },
-      { question: "可以导出结果吗？", answer: "可以。能够导出 Markdown 分析和 SRT 字幕，也可以自定义字段并下载 JSON、CSV、Markdown、SRT 或 TXT。" },
-      { question: "视频在哪里处理和保存？", answer: "分析时，音频会发送给语音服务，关键帧和字幕上下文会发送给视觉服务。新任务仅你和管理员可访问。视频和结果会保留到你或管理员删除。" },
-      { question: "可以使用自己的模型 Key 吗？", answer: "登录后可以粘贴自己的 API Key。Key 只保存在浏览器，仅在分析请求中发送，不会写入服务器或日志。" },
-      { question: "可以自行部署 Koma 吗？", answer: "可以。自行部署需要 Node.js 22.13 或更新版本、GitHub 登录，以及语音和视觉服务。未配置相应服务时使用演示数据。配置说明在 GitHub 仓库中。" }
+      { question: "可以分析哪些视频？", answer: "支持本地文件和能直接下载的 MP4 链接，包括带签名的地址。平台播放页、分享链接和需要登录的视频不能直接用。默认上限为 500 MB、15 分钟。" },
+      { question: "必须登录吗？", answer: "首页示例无需登录。分析自己的视频需要用 GitHub 登录。换台设备，用同一个账号就能接着看。" },
+      { question: "怎么核对分析结果？", answer: "点字幕、章节、标签或关键帧，就能跳回对应画面。AI 可能听错或看错，重要内容记得回看。" },
+      { question: "能导出哪些格式？", answer: "笔记可以存成 Markdown，字幕可以下载成 SRT。自定义字段还支持 JSON、CSV 和 TXT。" },
+      { question: "谁能看到我的视频？", answer: "新任务只有你和管理员能查看。分析时，音频发给语音服务，关键帧和字幕发给视觉服务。视频和结果会保留到你或管理员删除。已生成的下载链接在到期前仍可用。" },
+      { question: "能用自己的 API Key 吗？", answer: "可以。密钥保存在当前浏览器，只随分析请求发送。服务器不会保存密钥，也不会把它写入日志。" },
+      { question: "能自己部署 Koma 吗？", answer: "可以。需要 Node.js 22.13 及以上版本和 GitHub 登录。配置语音和视觉服务后即可分析。部署步骤见 GitHub 仓库。" }
     ] satisfies PublicFaqItem[],
-    privacySummary: "使用限制与数据隐私",
-    privacyTitle: "视频与数据如何处理",
-    privacyText: "分析时，音频会发送给语音服务，关键帧和字幕上下文会发送给视觉服务。视频和结果会保留到你或管理员删除。回看需要登录本人账号；已经生成的下载链接在到期前仍可使用。",
-    privacyLink: "数据与隐私说明",
-    limitsTitle: "使用限制",
-    limitsText: "需要使用 GitHub 登录。上传默认不超过 500 MB、15 分钟，实际以本站配置为准。只接受本地上传或可直接下载的 MP4 直链，不解析第三方平台页面、分享链接或需要登录的视频。你可以在登录后粘贴自己的模型 API Key；Key 只保存在当前浏览器。",
+    privacyText: "分析时，音频发给语音服务，关键帧和字幕发给视觉服务。视频和结果会保留到你或管理员删除。回看需要登录本人账号。已生成的下载链接在到期前仍可用。",
+    privacyLink: "数据与隐私",
+    limitsText: "使用 GitHub 登录后可上传本地视频或粘贴 MP4 下载直链。默认上限为 500 MB、15 分钟，实际以本站配置为准。平台播放页、分享链接和需要登录的视频不能直接用。",
     sourceLink: "源码与部署指南",
-    help: "使用帮助",
     issues: "反馈问题",
     guideTitle: "如何使用 Koma",
-    guideIntro: "Koma 把本地视频或 MP4 直链整理成可搜索、可对照原片、可导出的分析结果。",
-    guideStart: "打开 Koma 首页",
+    guideIntro: "搜「结账」回看设计评审，再下载字幕。",
     guideSections: [
-      { title: "1. 登录", text: "打开 Koma，使用 GitHub 登录。站点只读取公开账号信息。登录后，在「新建分析」中放入视频，「我的视频」保存该账号的历史记录。" },
-      { title: "2. 选择视频来源", text: "上传本地视频，或粘贴 MP4 直链。可以使用带签名参数的下载地址。不解析 YouTube、哔哩哔哩等平台页面或分享链接。" },
-      { title: "3. 说明想要的结果", text: "用平常的话写下需要整理的内容。可以从课程、访谈或会议、产品预设开始，补充快速选项，并在分析前检查生成的 JSON 字段。" },
-      { title: "4. 查看并核对结果", text: "Koma 结合语音和关键帧生成摘要、章节、标签、字幕和结构化数据。点击时间、字幕、章节、标签或关键帧，即可回到原片对应位置。在「我的视频」选择「搜索视频内容」，可以搜索最近 200 个已完成的视频，不调用模型。字幕翻译由你主动触发。请对照原片核实 AI 输出。" },
-      { title: "5. 导出或稍后继续", text: "下载 Markdown、SRT，或自定义 JSON、CSV 与 TXT。在其他浏览器使用同一 GitHub 账号登录，即可重新打开资料库；来源仍可用时可以重试失败任务，也可以删除自己的文件。" }
+      { title: "1. 登录", text: "用 GitHub 登录，打开「新建分析」。Koma 只读取公开账号信息。" },
+      { title: "2. 选择视频", text: "上传本地文件，或粘贴 MP4 下载直链。带签名的下载地址也可以。YouTube、哔哩哔哩等平台的播放页不能直接用。" },
+      { title: "3. 写下你的要求", text: "比如「把要改的按钮和原因列成表」。也可以选一个模板再修改。需要指定表格列名时，先在「自定义导出字段」里设置。" },
+      { title: "4. 找到原片片段", text: "搜「结账」，点命中的字幕就会跳到第 4 秒。点章节、标签或关键帧也能跳回原片。需要翻译字幕时，再选择语言。" },
+      { title: "5. 导出笔记", text: "笔记存成 Markdown，字幕下载成 SRT。自定义字段还支持 JSON、CSV 和 TXT。下次从「我的视频」里搜索最近 200 个已完成的视频，不必再调用模型。" }
     ] satisfies PublicStep[],
-    guideNotesTitle: "开始前需要知道的限制",
+    guideNotesTitle: "使用限制",
     guideNotes: [
-      "公开站点的网页分析需要 GitHub 登录。本地命令行工具可以在没有 GitHub 账号的情况下运行。",
-      "真实字幕需要语音服务。摘要、画面分析和自定义输出需要视觉模型。未配置相应服务时，站点使用演示数据。",
-      "你生成的下载链接在到期前仍可使用。已经下载或缓存的副本无法收回。"
+      "网页分析需要用 GitHub 登录。本地命令行工具无需登录。",
+      "未配置语音或视觉服务时，对应结果会使用演示数据。",
+      "下载链接在到期前仍可用。已经下载或缓存的副本无法收回。"
     ]
   }
 } as const;

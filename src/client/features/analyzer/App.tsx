@@ -20,6 +20,7 @@ import { formatTime } from "../../shared/format.js";
 import { attachFieldDescriptions, summarizeOutputSchema, type OutputSchemaSummary, type PresentedOutputField } from "./output-schema-summary.js";
 import { progressStepStates, translateProgressDetail } from "../../shared/progress.js";
 import { translateTagCategory } from "../../shared/analysis-labels.js";
+import { PublicHeader } from "./PublicHeader.js";
 import { WelcomeScreen } from "./WelcomeScreen.js";
 import { AccountMenu } from "./AccountMenu.js";
 import { UserProviders } from "./UserProviders.js";
@@ -44,6 +45,8 @@ import "../../styles/companion-results.css";
 import "../../styles/companion-portrait.css";
 import "../../styles/companion-navigation.css";
 import "../../styles/workspace-ui.css";
+import "../../styles/family.css";
+import "../../styles/koma-site.css";
 
 type Language = "en" | "zh";
 const analysisAccessHeaders = { "X-Koma-Client": "1" };
@@ -107,11 +110,11 @@ const copy = {
     useAutomaticFields: "Use automatic fields",
     fieldsNeedDefinition: "Add at least one valid field before previewing.",
     cancelSettings: "Cancel",
-    presetsLabel: "What should this video become?",
-    presetsHint: "Describe the result in plain language. Koma can turn it into editable JSON.",
-    analysisRequirement: "Tell Koma what you need (optional)",
+    presetsLabel: "What should Koma look for?",
+    presetsHint: "Choose a template or write your own instructions.",
+    analysisRequirement: "Instructions (optional)",
     instructionPlaceholder: "For example: List every product, its price, supporting quote, and first appearance time.",
-    quickSuggestions: "Quick additions · see what each one adds",
+    quickSuggestions: "Also include",
     buildJson: "Generate field structure",
     updateJson: "Regenerate fields",
     cancelBuildingJson: "Cancel generation",
@@ -120,8 +123,8 @@ const copy = {
     defineJson: "Define fields manually",
     jsonReady: "Output fields confirmed",
     jsonNeedsReview: "Output fields need review",
-    jsonAutomatic: "Output fields are not defined",
-    jsonAutomaticHint: "Koma will choose them during analysis. Generate them first if you want to review the exact fields.",
+    jsonAutomatic: "Automatic fields",
+    jsonAutomaticHint: "Want specific columns in your export? Choose your fields before you start.",
     jsonReadyHint: "These are the fields Koma will return for this analysis.",
     jsonNeedsReviewHint: "Your request changed. Review or regenerate these fields before analysis.",
     outputFields: "Fields this analysis will return",
@@ -280,7 +283,7 @@ const copy = {
     sourceLabel: "视频来源",
     upload: "本地视频",
     videoUrl: "MP4 直链",
-    drop: "拖进来，或点这里选择",
+    drop: "拖入视频，或点这里选文件",
     ready: "已准备好",
     publicUrl: "MP4 视频直链",
     urlPlaceholder: "https://example.com/video.mp4",
@@ -297,11 +300,11 @@ const copy = {
     useAutomaticFields: "改为自动决定字段",
     fieldsNeedDefinition: "请先添加至少一个有效字段，再查看预览。",
     cancelSettings: "取消",
-    presetsLabel: "你想得到什么？",
-    presetsHint: "直接说结果要包含什么，Koma 可以先帮你整理成可编辑的 JSON。",
-    analysisRequirement: "告诉 Koma 你想要什么（可选）",
+    presetsLabel: "想从视频里找什么？",
+    presetsHint: "选一个模板，或直接写下你的要求。",
+    analysisRequirement: "分析要求（选填）",
     instructionPlaceholder: "例如：列出所有商品、价格、相关原话，以及第一次出现的时间。",
-    quickSuggestions: "快速补充 · 看清每项会增加什么",
+    quickSuggestions: "还需要什么？",
     buildJson: "生成字段结构",
     updateJson: "重新生成字段",
     cancelBuildingJson: "取消生成",
@@ -310,8 +313,8 @@ const copy = {
     defineJson: "手动定义字段",
     jsonReady: "输出字段已确认",
     jsonNeedsReview: "输出字段需要重新确认",
-    jsonAutomatic: "尚未定义输出字段",
-    jsonAutomaticHint: "直接分析时将由 Koma 临时决定；如需确认具体字段，请先生成字段结构。",
+    jsonAutomatic: "自动选择字段",
+    jsonAutomaticHint: "想把结果导成表格？可以提前选好要保留的列。",
     jsonReadyHint: "Koma 会按照下面这些字段返回本次分析结果。",
     jsonNeedsReviewHint: "分析要求已经改变，请重新确认或生成字段后再开始分析。",
     outputFields: "本次将生成的字段",
@@ -333,7 +336,7 @@ const copy = {
     schemaUnavailable: "AI 整理 JSON 需要先配置视觉模型；你仍然可以手动编辑 JSON。",
     schemaGenerateFailed: "这次没有整理出可用的 JSON，当前配置没有被覆盖。",
     schemaNeedsReview: "分析要求已经改变，请重新确认这些字段。",
-    configAutosaved: "草稿已自动保存在这个浏览器",
+    configAutosaved: "草稿已保存在本机",
     saveDefault: "设为默认",
     restoreDefault: "恢复默认",
     defaultSaved: "默认配置已保存",
@@ -1260,11 +1263,11 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   if (sessionGate && !unknownPage) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={auth.loading}>{auth.loading ? <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复会话" : "Restoring session"}><span /></div> : <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法恢复会话" : "Couldn't restore your session"}</h1><p>{language === "zh" ? "连接可能暂时中断。重试不会退出账号。" : "The connection may be temporarily unavailable. Retrying won't sign you out."}</p><button type="button" onClick={auth.refresh}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section>}</main></div>;
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
-    <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory ? goHome : undefined} label={t.backHome} />
+    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} />{isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
       <AccountMenu language={language} session={auth.session} loading={auth.loading && !authenticated} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
-    </div></div></header>
+    </div></div></header>}
 
     <main className="main-shell">
       {accountError && <p className="account-error" role="alert">{accountError}</p>}
@@ -1276,7 +1279,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       {!unknownPage && authenticated && jobRoute && !job && !error && <div className="session-loading" role="status"><span>{t.openingJob}</span></div>}
       {!unknownPage && authenticated && jobRoute && !job && error && <section className="missing-page" aria-labelledby="missing-job-title"><h1 id="missing-job-title">{t.jobMissingTitle}</h1>{error !== t.jobMissingTitle && <p>{error}</p>}<button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
       {!unknownPage && authenticated && !jobRoute && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
-        <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "选择视频即可开始。分析要求可以留空，结果会保存在「我的视频」中。" : "Choose a video to start. The analysis request is optional. Results are saved in My videos."}</p></div></header>
+        <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "摘要和字幕会存入「我的视频」。" : "Find your summaries and captions in My videos."}</p></div></header>
         {demoMode && <p className="demo-mode-banner" role="status">{t.mockBanner}</p>}
 
         <form className="capture-card" onSubmit={startAnalysis} aria-busy={busy || generatingSchema} aria-label={t.startOne}>
@@ -1316,6 +1319,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
                 return <button key={suggestion.id} type="button" disabled={generatingSchema} className={selected ? "selected" : ""} aria-pressed={selected} aria-label={`${suggestion.label}: ${suggestion.description}`} title={suggestion.description} onClick={() => toggleSuggestion(suggestion.id)}><i aria-hidden="true"><Icon name={selected ? "check" : "plus"} size={13} /></i><span><strong>{suggestion.label}</strong><small>{suggestion.description}</small></span></button>;
               })}</div>
             </div>
+            <details className="field-options" open={hasOutputSchema || undefined}>
+              <summary>{language === "zh" ? "自定义导出字段" : "Customize export fields"} <Icon name="chevron-down" size={16}/></summary>
             <div className={`json-workflow ${hasOutputSchema && !outputSchemaNeedsReview ? "configured" : ""}`}>
               <div className="json-workflow-main">
                 <div className="json-workflow-status"><span aria-hidden="true" /><div><strong>{outputSchemaNeedsReview ? t.jsonNeedsReview : hasOutputSchema ? t.jsonReady : t.jsonAutomatic}</strong><small>{outputSchemaNeedsReview ? t.jsonNeedsReviewHint : hasOutputSchema ? t.jsonReadyHint : t.jsonAutomaticHint}</small></div></div>
@@ -1327,6 +1332,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
               {hasOutputSchema && <OutputFieldSummaryView summary={outputFieldSummary} fieldDescriptions={outputSchemaNeedsReview ? [] : fieldDescriptions} language={language} />}
             </div>
             {schemaActionError && <p className="analysis-config-error" role="alert">{schemaActionError}</p>}
+            </details>
             <div className="config-memory"><span><i aria-hidden="true" />{configNotice || t.configAutosaved}</span><div><button type="button" disabled={generatingSchema} onClick={saveCurrentAsDefault}>{t.saveDefault}</button><button type="button" disabled={generatingSchema || !defaultConfig} onClick={restoreSavedDefault}>{t.restoreDefault}</button></div></div>
             {hasLegacyDraft && !instruction && !suggestionIds.length && !outputSchema && <button className="legacy-draft-button" type="button" disabled={generatingSchema || busy} onClick={importLegacyDraft}>{language === "zh" ? "载入此浏览器的旧版分析草稿" : "Load this browser’s older analysis draft"} <Icon name="arrow-up-right" size={15} /></button>}
           </section>

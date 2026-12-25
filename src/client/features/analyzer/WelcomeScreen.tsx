@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PublicSample } from "./PublicSample.js";
 import { Icon } from "../../shared/Icon.js";
 import { copyFor } from "../../shared/public-copy.js";
@@ -23,30 +23,58 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
   const callbackError = ["cancelled", "expired", "unavailable"].includes(authError || "");
   const target = typeof window !== "undefined" && window.location.pathname.startsWith("/jobs/") ? window.location.pathname : publicPath(language);
   const loginUrl = `/api/auth/github?returnTo=${encodeURIComponent(target)}`;
-  return <section className="welcome-layout" aria-labelledby="welcome-title">
-    <div className="welcome-main"><div className="welcome-hero-copy"><h1 id="welcome-title">{copy.h1}</h1><p className="welcome-description">{copy.description}</p></div>
-      <div className="welcome-conversion"><div className="welcome-login">{enabled && !unavailable ? <a className="primary-button github-login" href={loginUrl}><GithubMark />{copy.login}</a> : <div className="login-unavailable"><strong>{copy.loginUnavailable}</strong><button className="text-button" type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={15} /></button></div>}<small>{copy.loginNote}</small></div>
-      {(expired || callbackError || error) && <div className="welcome-error" role="alert">{(expired || authError === "expired") ? copy.sessionExpired : authError === "unavailable" ? copy.authUnavailable : callbackError ? copy.authIncomplete : error}</div>}
-      <p className="welcome-guide-link"><a href="#sample">{zh ? "先试用示例" : "Try the sample"}</a><span aria-hidden="true">·</span><a href={publicPath(language, "guide")}>{copy.guideCta}</a></p></div>
-    </div>
-    <PublicSample language={language} />
-    <p className="welcome-session-note">{copy.accountNote}</p>
-    <section className="welcome-guide" aria-labelledby="welcome-steps-title">
-      <h2 id="welcome-steps-title">{copy.stepsTitle}</h2>
-      <ol>{copy.steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+  const example = useRef<{ trySearch: () => void }>(null);
+  const signInAvailable = enabled && !unavailable;
+  const split = copy.h1.indexOf(zh ? "，" : ".") + 1;
+  return <section className="koma-home" aria-labelledby="welcome-title">
+    <section className="family-hero">
+      <div>
+        <h1 id="welcome-title" aria-label={copy.h1}>{copy.h1.slice(0, split)}<br /><em>{copy.h1.slice(split).trim()}</em></h1>
+        <p className="family-lead">{copy.description}</p>
+        <div className="family-actions">
+          {signInAvailable && <a className="family-primary" href={loginUrl}><GithubMark />{copy.login}</a>}
+          <a href="#sample" className={signInAvailable ? "koma-try" : "family-primary"}
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !example.current) return;
+              event.preventDefault();
+              example.current.trySearch();
+            }}>
+            <Icon name="search" size={18} />{zh ? "试搜「结账」" : "Try “checkout”"}
+          </a>
+        </div>
+        <p className="family-meta">{signInAvailable ? copy.loginNote : <>{copy.loginUnavailable} <button type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={14} /></button></>}</p>
+        {(expired || callbackError || error) && <div className="welcome-error" role="alert">{(expired || authError === "expired") ? copy.sessionExpired : authError === "unavailable" ? copy.authUnavailable : callbackError ? copy.authIncomplete : error}</div>}
+      </div>
+      <PublicSample language={language} ref={example} />
     </section>
-    <section className="welcome-guide" aria-labelledby="welcome-uses-title">
-      <h2 id="welcome-uses-title">{copy.useCasesTitle}</h2>
-      <div className="welcome-uses">{copy.useCases.map(item => <article key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}</div>
+
+    <section className="koma-section" id="steps">
+      <div className="koma-section-head">
+        <h2>{copy.stepsTitle}</h2>
+        <a href={publicPath(language, "guide")}>{copy.guideCta} <Icon name="arrow-right" size={17}/></a>
+      </div>
+      <ol className="koma-steps">{copy.steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
     </section>
-    <section className="welcome-faq" aria-labelledby="welcome-faq-title">
-      <h2 id="welcome-faq-title">{copy.faqTitle}</h2>
-      {copy.faq.map(item => <article key={item.question}><h3>{item.question}</h3><p>{item.answer}</p></article>)}
+
+    <section className="koma-section koma-examples" id="use-cases">
+      <h2>{copy.useCasesTitle}</h2>
+      <div>{copy.useCases.map(item => <article key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}</div>
     </section>
-    <details className="welcome-details"><summary>{copy.privacySummary}<Icon name="chevron-down" size={17} /></summary>
-      <section><h2>{copy.privacyTitle}</h2><p>{copy.privacyText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}#${zh ? "数据与隐私" : "data-and-privacy"}`} target="_blank" rel="noreferrer">{copy.privacyLink}</a></section>
-      <section><h2>{copy.limitsTitle}</h2><p>{copy.limitsText}</p><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}`} target="_blank" rel="noreferrer">{copy.sourceLink}</a></section>
-    </details>
-    <footer className="welcome-footer"><a href={publicPath(language, "guide")}>{copy.guideCta}</a><a href={REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a><a href={`${REPOSITORY_URL}/issues`} target="_blank" rel="noreferrer">{copy.issues}</a></footer>
+
+    <section className="koma-section koma-questions" id="faq">
+      <div><h2>{copy.faqTitle}</h2><a href={REPOSITORY_URL + "/issues"} target="_blank" rel="noreferrer">{copy.issues} <Icon name="arrow-up-right" size={16} /></a></div>
+      <div>
+        {copy.faq.map(item => <details name="questions" key={item.question}>
+          <summary>{item.question}<Icon name="chevron-down" size={18} /></summary><p>{item.answer}</p>
+        </details>)}
+      </div>
+    </section>
+    <footer className="koma-footer">
+      <strong>Koma</strong>
+      <a href={publicPath(language, "guide")}>{copy.guideCta}</a>
+      <a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}#${zh ? "数据与隐私" : "data-and-privacy"}`} target="_blank" rel="noreferrer">{copy.privacyLink}</a>
+      <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}`} target="_blank" rel="noreferrer">{copy.sourceLink}</a>
+    </footer>
   </section>;
 }

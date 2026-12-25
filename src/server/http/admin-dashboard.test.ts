@@ -1,3 +1,4 @@
+import { adminMutation } from "../../client/features/admin/admin-request.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -88,6 +89,19 @@ async function adminCookie() {
 }
 
 describe("admin dashboard APIs", () => {
+  it("sends JSON only with a payload, then logs out and revokes the session", async () => {
+    const login = await fetch(baseUrl + "/api/admin/login", adminMutation("POST", { password: "test-admin" }));
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get("set-cookie")!.split(";", 1)[0];
+    const request = adminMutation("DELETE");
+    const reset = adminMutation("POST");
+    expect(new Headers(reset.headers).has("content-type")).toBe(false);
+    expect(new Headers(reset.headers).get("x-koma-admin")).toBe("1");
+    const logout = await fetch(baseUrl + "/api/admin/session", { ...request, headers: { ...request.headers, cookie } });
+    expect(logout.status).toBe(204);
+    expect((await fetch(baseUrl + "/api/admin/jobs", { headers: { cookie } })).status).toBe(401);
+  });
+
   it("rejects GitHub users and anonymous callers from admin user and video routes", async () => {
     expect((await fetch(`${baseUrl}/api/admin/users`)).status).toBe(401);
     expect((await fetch(`${baseUrl}/api/admin/users`, { headers: { cookie } })).status).toBe(401);

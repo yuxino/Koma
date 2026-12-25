@@ -23,6 +23,7 @@ export interface AdminJobRecord {
   source: string;
   error: string | null;
   asrProvider: string;
+  asrModel?: string;
   visionProvider: string;
   visionModel: string;
   owner: AdminOwner | null;
@@ -58,7 +59,7 @@ export function filterAdminJobs<T extends AdminJobRecord>(jobs: T[], options: { 
     if (options.status === "done" && job.status !== "done") return false;
     if (options.status === "failed" && job.status !== "failed") return false;
     return matchesQuery([
-      job.title, job.id, job.status, job.source, job.error, job.asrProvider, job.visionProvider, job.visionModel,
+      job.title, job.id, job.status, job.source, job.error, job.asrProvider, job.asrModel, job.visionProvider, job.visionModel,
       job.owner?.name, job.owner?.login, job.owner?.id
     ], options.query);
   });
@@ -70,4 +71,20 @@ export function classifyVideoProbe(status: number, type: string): "ready" | "mis
   if (status === 0 || type === "opaqueredirect") return "ready";
   if (status === 200 || status === 206 || (status >= 300 && status < 400)) return "ready";
   return "failed";
+}
+
+export type AdminPage = "jobs" | "users" | "providers";
+
+export function adminPage(hash: string): AdminPage {
+  if (hash === "#admin-users") return "users";
+  if (hash === "#admin-providers") return "providers";
+  return "jobs";
+}
+
+// Count the search results for each status, so switching status never
+// silently widens a query to include somebody else's jobs.
+export function groupAdminJobs<T extends AdminJobRecord>(jobs: T[], query: string, userId: string | null): Record<JobStatusFilter, T[]> {
+  const all = filterAdminJobs(jobs, { query, userId, status: "all" });
+  const select = (status: JobStatusFilter) => filterAdminJobs(all, { query: "", userId: null, status });
+  return { all, active: select("active"), done: select("done"), failed: select("failed") };
 }
