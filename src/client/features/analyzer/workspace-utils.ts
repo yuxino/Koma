@@ -75,3 +75,31 @@ export function momentOffset(search: string, durationMs: number): number {
   const offset = Number(value);
   return Number.isFinite(durationMs) && durationMs > 0 ? Math.min(durationMs, offset) : 0;
 }
+
+export type WorkspaceView = "analysis" | "library" | "providers";
+
+interface WorkspaceBrowser {
+  location: Pick<Location, "pathname">;
+  history: Pick<History, "state" | "pushState" | "replaceState">;
+}
+
+// Only a view name belongs in history. Drafts, selected files and account data stay out of it.
+export function workspaceView({ location, history }: WorkspaceBrowser): WorkspaceView | null {
+  if (location.pathname !== "/" && location.pathname !== "/zh/") return null;
+  const view = history.state?.komaView;
+  return view === "library" || view === "providers" ? view : "analysis";
+}
+
+export function navigateWorkspace(browser: WorkspaceBrowser, path: string, view: WorkspaceView) {
+  if (workspaceView(browser) === view) return false;
+  browser.history.pushState({ komaView: view }, "", path);
+  return true;
+}
+
+export function localizeWorkspace(browser: WorkspaceBrowser, path: string) {
+  const view = workspaceView(browser);
+  // A result URL, including its replay timestamp, is language-independent.
+  if (!view) return browser.location.pathname;
+  browser.history.replaceState({ komaView: view }, "", path);
+  return path;
+}

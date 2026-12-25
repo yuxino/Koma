@@ -1,3 +1,5 @@
+import { SessionShell } from "../../shared/SessionShell.js";
+import { readSessionResponse } from "../../shared/session-request.js";
 import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { adminMutation } from "./admin-request.js";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -416,13 +418,15 @@ export default function AdminApp() {
   });
   const videoLabels = { missing: t.videoMissing, loading: t.videoLoading, unsupported: t.videoUnsupported, unauthorized: t.videoUnauthorized, failed: t.videoFailed };
 
-  if (session === null) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp?v=4" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={!sessionError}>{sessionError ? <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法读取管理员会话" : "Couldn't restore administrator session"}</h1><p>{language === "zh" ? "连接可能暂时中断，请重试。" : "The connection may be temporarily unavailable. Please retry."}</p><button type="button" onClick={() => setSessionRetry(value => value + 1)}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section> : <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复管理员会话" : "Restoring administrator session"}><span /></div>}</main></div>;
+  if (session === null) return <SessionShell language={language} failure="admin"
+    onRetry={sessionError ? () => setSessionRetry(value => value + 1) : undefined} />;
+  if (session.authenticated && !loaded && !error) return <SessionShell label={t.loading} />;
 
   return <div className="admin-shell">
     <header className="site-header">
       <div className="header-inner">
         <a className="admin-brand" href={language === "zh" ? "/zh/" : "/"}>
-          <img src="/koma-family-logo-256.webp?v=4" alt="" width="38" height="38" decoding="async" />
+          <img src="/koma-mark.webp" alt="" width="38" height="38" decoding="async" />
           <strong>Koma</strong><span>{t.title}</span>
         </a>
         {session.authenticated && <nav aria-label={t.subtitle}>
@@ -440,7 +444,7 @@ export default function AdminApp() {
     {!session.enabled ? <main className="admin-centered"><AdminMessage title={t.disabled} text={t.disabledText} /></main>
       : !session.authenticated ? <main className="admin-centered">
         <form className="admin-login" onSubmit={login}>
-          <img src="/koma-family-logo-256.webp?v=4" alt="" width="74" height="74" decoding="async" />
+          <img src="/koma-mark.webp" alt="" width="74" height="74" decoding="async" />
           <h1>{t.loginTitle}</h1><p>{t.loginText}</p>
           <label><strong>{t.password}</strong>
             <input name="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus required />
@@ -470,7 +474,6 @@ export default function AdminApp() {
             : <button type="button" className="secondary-button" onClick={() => void (loaded ? loadJobs(true) : loadDashboard())}>{t.retry}</button>}
 
         </div>}
-        {!loaded && !error && <p role="status">{t.loading}</p>}
         {page === "providers" && settings && forms && <form className="provider-grid" onSubmit={saveProviders}>
           {(["asr", "vision"] as const).map((stage) => <ProviderEditor key={stage} stage={stage}
             title={t[stage]} value={forms[stage]} options={settings.options[stage]} t={t}
@@ -677,7 +680,9 @@ function stagePayload(value: ProviderForm) {
 }
 
 async function readAdminSession(signal: AbortSignal): Promise<AdminSession> {
-  const session = await fetchJson<AdminSession>("/api/admin/session", { signal });
+  const response = await readSessionResponse("/api/admin/session", signal);
+  if (!response.ok) throw new HttpError(response.status, "Session unavailable");
+  const session = await response.json() as AdminSession;
   if (typeof session?.enabled !== "boolean" || typeof session?.authenticated !== "boolean") throw new Error("Session unavailable");
   return session;
 }

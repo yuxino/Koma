@@ -23,7 +23,7 @@ export function PublicHeader({ language, guide = false }: { language: PublicLang
   return <header className="koma-masthead">
     <div className="family-bar">
       <a className="family-brand" href={home}>
-        <img src="/koma-family-logo-256.webp?v=4" width="38" height="38" alt="" />
+        <img src="/koma-mark.webp" width="38" height="38" alt="" />
         Koma
       </a>
       <nav aria-label={zh ? "主导航" : "Main navigation"}>

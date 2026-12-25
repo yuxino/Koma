@@ -16,7 +16,21 @@ function collectStyles(key: string) {
 collectStyles("src/client/features/analyzer/App.tsx");
 if (!styles.size) throw new Error("Public prerender requires the analyzer styles for no-JavaScript rendering.");
 const base = template.replace(/\s*<(?:title|meta)\b[^>]*data-koma-seo[^>]*>(?:[^<]*<\/title>)?/g, "");
-await writeFile("dist/app.html", base.replace("</head>", `${pageMetadata("en", false)}\n</head>`).replace('<div id="root"></div>', '<div id="root" data-session-bootstrap="private"><div class="session-bootstrap-shell"><header class="session-bootstrap-header"><img src="/koma-family-logo-256.webp?v=4" width="36" height="36" alt=""><strong>Koma</strong></header><main class="session-bootstrap-main" aria-busy="true"><div class="session-bootstrap-status" role="status" aria-label="Restoring session / 正在恢复会话"><span></span></div></main></div></div>'));
+// Pick a silhouette before the body paints, without inspecting a cookie or identifying a user.
+// Start loading the matching route while the entry script is still in flight.
+const privateHead = `<script>
+(() => {
+  const path = location.pathname;
+  const admin = path === "/admin" || path === "/admin/";
+  if (admin) document.documentElement.dataset.sessionView = "admin";
+  else if (path === "/" || path === "/zh/") document.documentElement.dataset.sessionView = "workspace";
+  else if (/^\\/jobs\\/[a-f0-9-]{20,64}\\/?$/i.test(path)) document.documentElement.dataset.sessionView = "result";
+  const preload = document.createElement("link");
+  preload.rel = "modulepreload";
+  preload.href = admin ? "/${manifest["src/client/features/admin/AdminApp.tsx"].file}" : "/${manifest["src/client/features/analyzer/App.tsx"].file}";
+  document.head.append(preload);
+})();
+</script>`;
 
 const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; marker: string }> = [
   { language: "en", page: "home", file: "dist/index.html", marker: 'id="welcome-title"' },
@@ -29,6 +43,12 @@ const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; m
 // No session, account, job, transcript, or runtime provider data enters this build.
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 try {
+  const { SessionShell } = await server.ssrLoadModule("/src/client/shared/SessionShell.tsx");
+  const shell = renderToString(createElement(SessionShell));
+  const privateHtml = base.replace('<script type="module"', `${privateHead}\n    <script type="module"`)
+    .replace("</head>", `${pageMetadata("en", false)}\n</head>`)
+    .replace('<div id="root"></div>', `<div id="root" data-session-bootstrap="private">${shell}</div>`);
+  await writeFile("dist/app.html", privateHtml);
   const { default: App } = await server.ssrLoadModule("/src/client/features/analyzer/App.tsx");
   const { default: GuidePage } = await server.ssrLoadModule("/src/client/features/analyzer/GuidePage.tsx");
   for (const entry of pages) {

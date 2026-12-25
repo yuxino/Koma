@@ -1,3 +1,4 @@
+import { readSessionResponse } from "../../shared/session-request.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface GithubSession {
@@ -44,7 +45,7 @@ export function useGithubSession(expectedSession = false) {
       const timeout = AbortSignal.timeout(8000);
       const signal = AbortSignal.any([controller.signal, timeout]);
       try {
-        const response = await fetch("/api/auth/session", { cache: "no-store", signal });
+        const response = await readSessionResponse("/api/auth/session", signal);
         if (!response.ok) throw new Error("Session unavailable");
         const next: unknown = await response.json();
         if (!isGithubSession(next)) throw new Error("Session unavailable");

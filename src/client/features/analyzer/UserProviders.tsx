@@ -12,11 +12,27 @@ import {
 const SOURCE_URL = "https://github.com/yuxino/Koma";
 
 interface ProviderCatalog {
-  defaults: { asr: { provider: string; model: string }; vision: { provider: string; model: string } };
   site: { asr: { provider: string; model: string; configured: boolean }; vision: { provider: string; model: string; configured: boolean } };
   options: { asr: readonly string[]; vision: readonly string[] };
   presets: { asr: Record<string, { baseUrl: string; model: string }>; vision: Record<string, { baseUrl: string; model: string }> };
   models: { asr: Record<string, readonly string[]>; vision: Record<string, readonly string[]> };
+}
+
+// A partial or outdated catalog must not take down the entire workspace.
+export function isProviderCatalog(value: unknown): value is ProviderCatalog {
+  if (!value || typeof value !== "object") return false;
+  const catalog = value as Partial<ProviderCatalog>;
+  const strings = (items: unknown) => Array.isArray(items) && items.every(item => typeof item === "string");
+  return (["asr", "vision"] as const).every(stage => {
+    const site = catalog.site?.[stage];
+    const presets = catalog.presets?.[stage];
+    const models = catalog.models?.[stage];
+    return typeof site?.provider === "string" && typeof site.model === "string" && typeof site.configured === "boolean"
+      && strings(catalog.options?.[stage])
+      && Boolean(presets && typeof presets === "object" && !Array.isArray(presets)
+        && Object.values(presets).every(item => typeof item?.model === "string" && typeof item.baseUrl === "string"))
+      && Boolean(models && typeof models === "object" && !Array.isArray(models) && Object.values(models).every(strings));
+  });
 }
 
 const copy = {
@@ -125,10 +141,11 @@ export function UserProviders({ language, accountId, onUnauthorized }: { languag
       .then(async (response) => {
         if (response.status === 401) { onUnauthorized(); return null; }
         if (!response.ok) throw new Error(t.loadFailed);
-        return response.json() as Promise<ProviderCatalog>;
+        const catalog: unknown = await response.json();
+        if (!isProviderCatalog(catalog)) throw new Error(t.loadFailed);
+        if (!controller.signal.aborted) setSettings(catalog);
       })
-      .then((value) => { if (value) setSettings(value); })
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : t.loadFailed); });
+      .catch(() => { if (!controller.signal.aborted) setError(t.loadFailed); });
     return () => controller.abort();
   }, [onUnauthorized, t.loadFailed]);
 

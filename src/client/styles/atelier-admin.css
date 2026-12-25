@@ -386,9 +386,11 @@
   .provider-card legend { float: none; font-size: 18px; }
   .key-state { text-align: left; }
 }
+@media (max-width: 840px) {
+  .admin-shell .admin-brand img { width: 34px; height: 34px; }
+}
 @media (max-width: 700px) {
   .admin-shell { --header-height: 66px; --width: calc(100% - 32px); }
-  .admin-shell .admin-brand img { width: 34px; height: 34px; }
   .admin-shell .admin-brand strong { font-size: 20px; }
   .admin-shell .header-actions { gap: 2px; }
   .admin-shell .header-button { padding: 0 8px; }

@@ -4,9 +4,33 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#fcfcfa" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      html[data-theme="light"] {
+        color-scheme: light;
+        background-color: #fcfcfa;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        background-color: #161817;
+      }
+    </style>
+    <script>
+      (() => {
+        let dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        try {
+          const saved = localStorage.getItem("appearance");
+          if (saved === "light" || saved === "dark") dark = saved === "dark";
+        } catch {
+          /* Storage is optional. */
+        }
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#161817" : "#fcfcfa";
+      })();
+    </script>
     <script src="%BASE_URL%appearance.js"></script>
     <link rel="stylesheet" href="/src/client/shared/appearance.css" />
-    <link rel="preload" as="image" href="/koma-family-logo-256.webp?v=4" />
+    <link rel="preload" as="image" href="/koma-mark.webp" />
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=family-4" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=family-4" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png?v=family-4" />

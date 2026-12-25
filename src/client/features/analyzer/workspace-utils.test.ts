@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset } from "./workspace-utils.js";
+import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView } from "./workspace-utils.js";
 
 describe("workspace tools", () => {
   it("matches all query words across a title and summary within the selected status", () => {
@@ -44,4 +44,69 @@ it("parses private replay moment only as a bounded millisecond offset", () => {
   expect(momentOffset("?t=4000", 12000)).toBe(4000);
   expect(momentOffset("?t=99999", 12000)).toBe(12000);
   for (const search of ["?t=-1", "?t=NaN", "?t=1e8", "?t=1.5", "?t=abc", ""]) expect(momentOffset(search, 12000)).toBe(0);
+});
+
+describe("workspace history", () => {
+  function makeBrowser(path = "/zh/") {
+    const entries = [{ path, state: {} as unknown }];
+    let index = 0;
+    return {
+      location: { get pathname() { return entries[index].path.split("?")[0]; } },
+      history: {
+        get state() { return entries[index].state; },
+        pushState(state: unknown, _unused: string, url?: string | URL | null) {
+          entries.splice(++index, entries.length, { path: String(url), state });
+        },
+        replaceState(state: unknown, _unused: string, url?: string | URL | null) {
+          entries[index] = { path: String(url), state };
+        }
+      },
+      entries,
+      back() { index--; },
+      forward() { index++; }
+    };
+  }
+
+  it("keeps the active form and the current history entry on a repeated click", () => {
+    const browser = makeBrowser();
+    expect(navigateWorkspace(browser, "/zh/", "analysis")).toBe(false);
+    expect(browser.entries).toHaveLength(1);
+    expect(navigateWorkspace(browser, "/zh/", "library")).toBe(true);
+    expect(navigateWorkspace(browser, "/zh/", "library")).toBe(false);
+    expect(browser.entries).toHaveLength(2);
+  });
+
+  it("restores the matching view on back and forward, including after a language switch", () => {
+    const browser = makeBrowser();
+    navigateWorkspace(browser, "/zh/", "library");
+    localizeWorkspace(browser, "/");
+    navigateWorkspace(browser, "/", "providers");
+    expect(workspaceView(browser)).toBe("providers");
+    browser.back();
+    expect(workspaceView(browser)).toBe("library");
+    expect(browser.location.pathname).toBe("/");
+    browser.back();
+    expect(workspaceView(browser)).toBe("analysis");
+    browser.forward();
+    expect(workspaceView(browser)).toBe("library");
+    browser.forward();
+    expect(workspaceView(browser)).toBe("providers");
+  });
+
+  it("preserves a freshly opened result and replay time when changing languages", () => {
+    const path = "/jobs/10000000-0000-4000-8000-000000000012";
+    const browser = makeBrowser();
+    browser.history.replaceState({}, "", path + "?t=4000");
+    expect(localizeWorkspace(browser, "/")).toBe(path);
+    expect(browser.entries).toEqual([{ path: path + "?t=4000", state: {} }]);
+    expect(workspaceView(browser)).toBeNull();
+    expect(navigateWorkspace(browser, "/", "analysis")).toBe(true);
+  });
+
+  it("copies only a valid view name into a translated entry", () => {
+    const browser = makeBrowser();
+    browser.history.replaceState({ komaView: "unexpected", other: "unrelated" }, "", "/zh/");
+    expect(localizeWorkspace(browser, "/")).toBe("/");
+    expect(browser.history.state).toEqual({ komaView: "analysis" });
+  });
 });

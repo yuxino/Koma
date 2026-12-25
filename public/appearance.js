@@ -4,7 +4,11 @@
   const root = document.documentElement;
   const system = matchMedia("(prefers-color-scheme: dark)");
   let choice;
-  try { choice = localStorage.getItem(key); } catch { /* Private browsing. */ }
+  try {
+    choice = localStorage.getItem(key);
+  } catch {
+    /* Private browsing. */
+  }
   const apply = () => {
     const dark = choice === "dark" || (choice !== "light" && system.matches);
     root.dataset.theme = dark ? "dark" : "light";
@@ -13,16 +17,23 @@
   };
   apply();
   system.addEventListener("change", apply);
-  addEventListener("storage", event => {
-    if (event.key === key || !event.key) { choice = event.newValue; apply(); }
+  addEventListener("storage", (event) => {
+    if (event.key === key || !event.key) {
+      choice = event.newValue;
+      apply();
+    }
   });
 
   let changing = false;
-  document.addEventListener("click", event => {
+  document.addEventListener("click", (event) => {
     const trigger = event.target instanceof Element && event.target.closest(".theme-toggle");
     if (!trigger || changing) return;
     choice = root.dataset.theme === "dark" ? "light" : "dark";
-    try { localStorage.setItem(key, choice); } catch { /* Keep the tab's choice. */ }
+    try {
+      localStorage.setItem(key, choice);
+    } catch {
+      /* Keep the tab's choice. */
+    }
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       apply();
       return;
@@ -34,14 +45,23 @@
     changing = true;
     root.classList.add("theme-change");
     const transition = document.startViewTransition(apply);
-    transition.ready.then(() => {
-      root.animate({clipPath: [0, r].map(n => `circle(${n}px at ${x}px ${y}px)`)}, {
-        pseudoElement: "::view-transition-new(root)", duration: 460, easing: "cubic-bezier(.22,.61,.36,1)"
-      });
-    }).catch(apply);
-    transition.finished.finally(() => {
-      root.classList.remove("theme-change");
-      changing = false;
-    }).catch(apply);
+    transition.ready
+      .then(() => {
+        root.animate(
+          { clipPath: [0, r].map((n) => `circle(${n}px at ${x}px ${y}px)`) },
+          {
+            pseudoElement: "::view-transition-new(root)",
+            duration: 460,
+            easing: "cubic-bezier(.22,.61,.36,1)",
+          },
+        );
+      })
+      .catch(apply);
+    transition.finished
+      .finally(() => {
+        root.classList.remove("theme-change");
+        changing = false;
+      })
+      .catch(apply);
   });
 })();

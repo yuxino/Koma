@@ -1,3 +1,4 @@
+import { LoadingContent, SessionShell } from "../../shared/SessionShell.js";
 import { WorkspacePlayer } from "../../shared/vido/WorkspacePlayer.js";
 import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { CompanionPortrait } from "./CompanionPortrait.js";
@@ -36,7 +37,7 @@ import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSessi
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { EvidenceTimeline } from "./EvidenceTimeline.js";
 import { useGithubSession } from "./github-session.js";
-import { downloadText, resultToMarkdown, transcriptMatches, momentOffset } from "./workspace-utils.js";
+import { downloadText, resultToMarkdown, transcriptMatches, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView, type WorkspaceView } from "./workspace-utils.js";
 import { SubtitleToolbar } from "./SubtitleToolbar.js";
 import { defaultSubtitleLanguageForBrowser, storeSubtitleLanguage, type SubtitleLanguage } from "../../shared/subtitle-language.js";
 import { cuesToSrt, cuesToVtt, originalCues, type SubtitleCue } from "../../../server/shared/subtitles.js";
@@ -795,7 +796,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       setSchemaOutcome("idle");
       setShowAdvancedSettings(false);
       setShowSettings(false);
-      setShowHistory(false);
+      const view = authenticated ? workspaceView(window) : null;
+      setShowHistory(view === "library");
+      setShowProviders(view === "providers");
       setUploadPercent(null);
 
       const revision = jobNavigationRevisionRef.current + 1;
@@ -948,7 +951,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         const nextJob = await jobResponse.json() as Job;
         if (!isCurrent()) return;
         setJob(nextJob);
-        window.history.replaceState({}, "", `/jobs/${jobId}`);
+        replaceJobPath(jobId);
       } else {
         if (!url.trim()) throw new Error(t.missingUrl);
         const directUrl = validateDirectVideoUrl(url);
@@ -965,7 +968,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
         const nextJob = await jobResponse.json() as Job;
         if (!isCurrent()) return;
         setJob(nextJob);
-        window.history.replaceState({}, "", `/jobs/${body.jobId}`);
+        replaceJobPath(body.jobId);
       }
     } catch (submitError) {
       if (!isCurrent()) return;
@@ -1035,6 +1038,18 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     finally { if (isCurrent()) setBusy(false); }
   }
 
+  function replaceJobPath(id: string) {
+    const path = `/jobs/${id}`;
+    window.history.replaceState({}, "", path);
+    setPathname(path);
+  }
+
+  function switchLanguage() {
+    const next = language === "en" ? "zh" : "en";
+    setPathname(localizeWorkspace(window, publicPath(next)));
+    setLanguage(next);
+  }
+
   function openHistoryJob(id: string, atMs?: number) {
     const path = `/jobs/${id}${typeof atMs === "number" && Number.isFinite(atMs) && atMs >= 0 ? `?t=${Math.round(atMs)}` : ""}`;
     setShowHistory(false);
@@ -1063,7 +1078,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     }
   }
 
-  function leaveJob() {
+  function changeView(view: WorkspaceView, reset = false) {
+    const destination = publicPath(language);
+    const moved = navigateWorkspace(window, destination, view);
+    if (!moved && !reset) return;
     jobNavigationRevisionRef.current += 1;
     jobRouteAbortRef.current?.abort();
     jobRouteAbortRef.current = null;
@@ -1075,17 +1093,17 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setSchemaOutcome("idle");
     setShowAdvancedSettings(false);
     setJob(null);
-    setShowHistory(false);
-    setShowProviders(false);
+    setShowHistory(view === "library");
+    setShowProviders(view === "providers");
     setBusy(false);
     setFile(null);
     setUrl("");
     setError("");
     setUploadPercent(null);
-    window.history.pushState({}, "", publicPath(language));
-    setPathname(publicPath(language));
+    setPathname(destination);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  function leaveJob() { changeView("analysis", true); }
   function restartAnalysis() { leaveJob(); }
   // 回到 landing 后把焦点放到 URL 输入框（结果页点“重新开始”时），
   // 用 effect 而不是 setTimeout 猜渲染时机。
@@ -1095,7 +1113,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     wasInResult.current = Boolean(job);
   }, [job, mode]);
   // 点 Logo 回到首页只离开当前视图；永久任务继续处理并保留。
-  function goHome() { leaveJob(); }
+  function goHome() { changeView("analysis"); }
   function sourceFileValidation(nextFile: File, duration?: number | null): string {
     const maxBytes = serviceInfo?.limits?.maxUploadBytes;
     const maxSeconds = serviceInfo?.limits?.maxDurationSeconds;
@@ -1230,15 +1248,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setConfigNotice(language === "zh" ? "已载入旧草稿，请检查后再分析。" : "Older draft loaded. Review it before analysis.");
   }
 
-  function enterLibrary() {
-    leaveJob();
-    setShowHistory(true);
-  }
-
-  function enterProviders() {
-    leaveJob();
-    setShowProviders(true);
-  }
+  function enterLibrary() { changeView("library"); }
+  function enterProviders() { changeView("providers"); }
 
   async function signOut() {
     setSigningOut(true); setAccountError("");
@@ -1260,15 +1271,17 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     setInstruction(requests[kind]); setSuggestionIds([]); setSchemaActionError(""); setConfigNotice("");
   }
 
-  const libraryActive = Boolean(job || showHistory);
+  const libraryActive = Boolean(jobRoute || job || showHistory);
 
-  if (sessionGate && !unknownPage) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp?v=4" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={auth.loading}>{auth.loading ? <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复会话" : "Restoring session"}><span /></div> : <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法恢复会话" : "Couldn't restore your session"}</h1><p>{language === "zh" ? "连接可能暂时中断。重试不会退出账号。" : "The connection may be temporarily unavailable. Retrying won't sign you out."}</p><button type="button" onClick={auth.refresh}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section>}</main></div>;
+  if (sessionGate && !unknownPage) return <SessionShell language={language} onRetry={auth.loading ? undefined : auth.refresh} />;
+  // Don't paint a blank form or the previous account's draft while restoring the active account.
+  if (authenticated && accountId !== configAccountId) return <SessionShell />;
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
-    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
+    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={jobRoute || job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} /><ThemeToggle language={language} />
-          {isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
+          {isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={switchLanguage}>{t.language}</button>}
       <AccountMenu language={language} session={auth.session} loading={auth.loading && !authenticated} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
     </div></div></header>}
 
@@ -1279,7 +1292,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
       {!unknownPage && (!auth.loading || isPublicEntry) && !authenticated && !job && <WelcomeScreen language={language} enabled={auth.session?.enabled ?? isPublicEntry} unavailable={auth.unavailable} expired={auth.expired} error={error} onRefresh={auth.refresh} />}
       {!unknownPage && authenticated && !job && showHistory && <WorkspaceLibrary key={accountId} language={language} onOpen={openHistoryJob} onDelete={deleteOwnedJob} onNew={goHome} onUnauthorized={auth.expire} legacyJobCount={auth.session?.legacyJobCount || 0} onClaimed={auth.refresh} />}
       {!unknownPage && authenticated && !job && showProviders && accountId && <UserProviders language={language} accountId={accountId} onUnauthorized={auth.expire} />}
-      {!unknownPage && authenticated && jobRoute && !job && !error && <div className="session-loading" role="status"><span>{t.openingJob}</span></div>}
+      {!unknownPage && authenticated && jobRoute && !job && !error && <LoadingContent result label={t.openingJob} />}
       {!unknownPage && authenticated && jobRoute && !job && error && <section className="missing-page" aria-labelledby="missing-job-title"><h1 id="missing-job-title">{t.jobMissingTitle}</h1>{error !== t.jobMissingTitle && <p>{error}</p>}<button className="primary-button" type="button" onClick={goHome}>{t.pageMissingHome}<Glyph name="arrow" size={17} /></button></section>}
       {!unknownPage && authenticated && !jobRoute && !job && !showHistory && !showProviders && <section className="landing-layout workspace-compose">
         <header className="compose-aside"><div className="compose-intro"><h1>{language === "zh" ? "新建分析" : "New analysis"}</h1><p>{language === "zh" ? "摘要和字幕会存入「我的视频」。" : "Find your summaries and captions in My videos."}</p></div></header>

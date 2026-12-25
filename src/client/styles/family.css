@@ -1,12 +1,13 @@
 /* Shared geometry for the product sites. Each product sets --stroke-color. */
 .app-shell.companion-ui.workspace-ui {
+  --stroke-color: #f6ba94;
   --paper-bg: #fcfcfa;
   --ink: #20211f;
   --body-copy: #555853;
   --hairline: #e4e5df;
-  --stroke-color: #f6ba94;
   --page-width: min(1160px, 90vw);
   --head-height: 76px;
+  --brand-size: 38px;
   --family-sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans", "Microsoft YaHei", sans-serif;
 }
 .family-bar {
@@ -27,9 +28,16 @@
   letter-spacing: -0.045em;
   color: var(--ink);
 }
-.family-brand img {
-  width: 38px;
-  height: 38px;
+:is(.family-bar, .scenario-utility) :is(.family-brand, .brand, .site-brand) > img {
+  width: var(--brand-size);
+  height: var(--brand-size);
+  flex: none;
+  object-fit: contain;
+}
+footer :is(.family-brand, .brand, .site-brand) > img {
+  width: 34px;
+  height: 34px;
+  flex: none;
   object-fit: contain;
 }
 .family-hero {
@@ -39,7 +47,6 @@
   align-items: center;
   gap: 5%;
   margin-inline: auto;
-
 }
 .family-hero > * {
   min-width: 0;
@@ -121,6 +128,7 @@
 @media (max-width: 840px) {
   .app-shell.companion-ui.workspace-ui {
     --head-height: 66px;
+    --brand-size: 34px;
   }
   .family-hero {
     grid-template-columns: 1fr;
@@ -148,10 +156,6 @@
     gap: 7px;
     font-size: 20px;
   }
-  .family-brand img {
-    width: 34px;
-    height: 34px;
-  }
   .family-bar .family-cta {
     padding: 0 12px;
     min-height: 36px;
@@ -172,7 +176,6 @@
     font-size: 15px;
   }
 }
-html[data-theme='dark'] .app-shell.companion-ui.workspace-ui { --paper-bg: #161817; --ink: #f2f3ef; --body-copy: #bec3bc; --hairline: #343835; }
 
 /* Fit the live preview and the primary action together. Allow zoomed text to grow. */
 .family-hero {
@@ -186,56 +189,143 @@ html[data-theme='dark'] .app-shell.companion-ui.workspace-ui { --paper-bg: #1618
   width: 100%;
   max-width: max(400px, calc((100svh - var(--head-height) - 65px) * 1.3333));
 }
-.family-hero h1 { font-size: clamp(39px, min(4.55vw, 9.2svh), 62px); }
-.family-hero h1 em { font-style: normal; }
-.family-actions a, .family-bar a { -webkit-tap-highlight-color: transparent; }
-.family-actions .family-primary:active, .family-bar .family-cta:active { transform: scale(.97); }
-.family-actions .family-primary:focus-visible, .family-bar a:focus-visible { outline-offset: 4px; }
-@media (prefers-reduced-motion: no-preference) {
-  .family-hero h1 em::after { animation: ink-stroke .62s .1s cubic-bezier(.4,0,.2,1) both; }
-  [dir='rtl'] .family-hero h1 em::after { animation-direction: normal; transform-origin: right; }
-  .family-hero > :last-child { animation: settle .5s cubic-bezier(.2,.65,.32,1) both; }
-  .family-actions .family-primary:hover, .family-bar .family-cta:hover { transform: translateY(-2px); }
+.family-hero h1 {
+  font-size: clamp(39px, min(4.55vw, 9.2svh), 62px);
 }
-@keyframes ink-stroke { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes settle { from { translate: 0 10px; opacity: .65; } to { translate: 0 0; opacity: 1; } }
+.family-hero h1 em {
+  font-style: normal;
+}
+.family-actions a,
+.family-bar a {
+  -webkit-tap-highlight-color: transparent;
+}
+.family-actions .family-primary:active,
+.family-bar .family-cta:active {
+  transform: scale(0.97);
+}
+.family-actions .family-primary:focus-visible,
+.family-bar a:focus-visible {
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .family-hero h1 em::after {
+    animation: ink-stroke 0.62s 0.1s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  [dir="rtl"] .family-hero h1 em::after {
+    animation-direction: normal;
+    transform-origin: right;
+  }
+  .family-hero > :last-child {
+    animation: settle 0.5s cubic-bezier(0.2, 0.65, 0.32, 1) both;
+  }
+  .family-actions .family-primary:hover,
+  .family-bar .family-cta:hover {
+    transform: translateY(-2px);
+  }
+}
+@keyframes ink-stroke {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes settle {
+  from {
+    translate: 0 10px;
+    opacity: 0.65;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
 @media (max-width: 840px) {
   .family-hero {
     max-width: min(610px, 62svh);
     min-width: min(90vw, 360px);
-    grid-template-columns: minmax(0,1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(20px, 4svh, 40px);
     padding-block: clamp(20px, 4svh, 48px);
   }
-  .family-hero > :last-child { max-width: 100%; }
-  .family-hero h1 { font-size: clamp(34px, min(9.6vw, 5.4svh), 52px); }
+  .family-hero > :last-child {
+    max-width: 100%;
+  }
+  .family-hero h1 {
+    font-size: clamp(34px, min(9.6vw, 5.4svh), 52px);
+  }
 }
 @media (max-width: 840px) and (max-height: 760px) {
-  .family-hero { gap: 20px; padding-block: 20px; }
-  .family-hero .family-lead { font-size: 16px; line-height: 1.55; margin-top: 15px; }
-  .family-hero .family-actions { margin-top: 18px; }
-  .family-hero .family-meta { margin-top: 9px; }
-  .family-actions .family-primary { min-height: 44px; }
+  .family-hero {
+    gap: 20px;
+    padding-block: 20px;
+  }
+  .family-hero .family-lead {
+    font-size: 16px;
+    line-height: 1.55;
+    margin-top: 15px;
+  }
+  .family-hero .family-actions {
+    margin-top: 18px;
+  }
+  .family-hero .family-meta {
+    margin-top: 9px;
+  }
+  .family-actions .family-primary {
+    min-height: 44px;
+  }
 }
 @media (min-width: 680px) and (max-width: 840px) and (max-height: 600px) {
-  .family-hero { grid-template-columns: 42fr 53fr; min-width: 0; max-width: none; gap: 4%; }
-  .family-hero h1 { font-size: clamp(30px, 4vw, 36px); }
+  .family-hero {
+    grid-template-columns: 42fr 53fr;
+    min-width: 0;
+    max-width: none;
+    gap: 4%;
+  }
+  .family-hero h1 {
+    font-size: clamp(30px, 4vw, 36px);
+  }
 }
-html[data-theme='dark'] :is(.family-hero, .family-bar) {
+html[data-theme="dark"] :is(.family-hero, .family-bar) {
   --ink: #f2f3ef;
   --body-copy: #bec3bc;
   --hairline: #343835;
 }
-html[data-theme='dark'] .family-hero .family-meta { color: #aeb3ab; }
-html[data-theme='dark'] .family-hero h1 em::after { opacity: .68; }
-html[data-theme='dark'] :is(.family-hero .family-actions .family-primary, .family-bar .family-cta) {
+html[data-theme="dark"] .family-hero .family-meta {
+  color: #aeb3ab;
+}
+html[data-theme="dark"] .family-hero h1 em::after {
+  opacity: 0.68;
+}
+html[data-theme="dark"] :is(.family-hero .family-actions .family-primary, .family-bar .family-cta) {
   background: #f2f3ef;
   color: #191b19;
 }
-html[data-theme='dark'] :is(.family-hero .family-actions .family-primary, .family-bar .family-cta):hover { background: #fff; }
+html[data-theme="dark"]
+  :is(.family-hero .family-actions .family-primary, .family-bar .family-cta):hover {
+  background: #fff;
+}
 @media (max-width: 365px) and (max-height: 620px) {
-  .family-hero { gap:14px; padding-block:12px; }
-  .family-hero h1 { font-size:31px; }
-  .family-hero .family-lead { margin-top:12px; font-size:15px; }
-  .family-hero .family-actions { margin-top:14px; }
+  .family-hero {
+    gap: 14px;
+    padding-block: 12px;
+  }
+  .family-hero h1 {
+    font-size: 31px;
+  }
+  .family-hero .family-lead {
+    margin-top: 12px;
+    font-size: 15px;
+  }
+  .family-hero .family-actions {
+    margin-top: 14px;
+  }
+}
+
+html[data-theme="dark"] .app-shell.companion-ui.workspace-ui {
+  --paper-bg: #161817;
+  --ink: #f2f3ef;
+  --body-copy: #bec3bc;
+  --hairline: #343835;
 }
