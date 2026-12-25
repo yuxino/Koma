@@ -4,7 +4,7 @@ export interface StarSnapshot { readonly count: number; readonly checkedAt: stri
 
 export const GITHUB_STAR_SNAPSHOT: StarSnapshot = Object.freeze({
   count: 299,
-  checkedAt: "2026-12-22T06:38:35Z"
+  checkedAt: "2026-12-25T16:21:39Z"
 });
 
 const REQUEST_TIMEOUT_MS = 5_000;

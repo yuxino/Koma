@@ -147,7 +147,7 @@ function createFakeBrowser(hidden = false) {
     id: "",
     rel: "icon",
     type: "image/png",
-    href: "/favicon-48.png?v=family-3",
+    href: "/favicon-48.png?v=family-4",
     getAttribute(name: string) { return name === "href" ? this.href : name === "type" ? this.type : name === "rel" ? this.rel : null; },
     setAttribute(name: string, value: string) { if (name === "href") this.href = value; if (name === "type") this.type = value; if (name === "rel") this.rel = value; },
     removeAttribute(name: string) { if (name === "type") this.type = ""; },
@@ -228,7 +228,7 @@ describe("tab status controller", () => {
     expect(browser.links[0]?.href).toContain("data:image/svg+xml,");
     controller.update({ language: "en", baseTitle: "Result title", activity: { kind: "idle" } });
     expect(browser.document.title).toBe("Result title");
-    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-3");
+    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-4");
     controller.stop();
   });
 
@@ -248,7 +248,7 @@ describe("tab status controller", () => {
     expect(browser.links[0]?.href).toContain(encodeURIComponent("#15803d"));
     browser.setHidden(false);
     expect(browser.document.title).toBe("视频标题");
-    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-3");
+    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-4");
     controller.stop();
   });
 
@@ -266,7 +266,7 @@ describe("tab status controller", () => {
     expect(browser.links[0]?.href).toContain(encodeURIComponent("#b91c1c"));
     controller.stop();
     expect(browser.document.title).toBe("Koma");
-    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-3");
+    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-4");
   });
 
   it("does not keep a completion badge when the job finishes on a visible tab", () => {
@@ -281,7 +281,7 @@ describe("tab status controller", () => {
     controller.update({ language: "en", baseTitle: "Clip title", activity: { kind: "running", work: "analyze", percent: 99 } });
     controller.update({ language: "en", baseTitle: "Clip title", activity: { kind: "done", work: "analyze" } });
     expect(browser.document.title).toBe("Clip title");
-    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-3");
+    expect(browser.links[0]?.href).toBe("/favicon-48.png?v=family-4");
     expect(notify).not.toHaveBeenCalled();
     controller.stop();
   });

@@ -1,3 +1,5 @@
+import { WorkspacePlayer } from "../../shared/vido/WorkspacePlayer.js";
+import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { CompanionPortrait } from "./CompanionPortrait.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type FormEvent, type DragEvent, type KeyboardEvent, type ChangeEvent } from "react";
 import {
@@ -1260,12 +1262,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
 
   const libraryActive = Boolean(job || showHistory);
 
-  if (sessionGate && !unknownPage) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={auth.loading}>{auth.loading ? <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复会话" : "Restoring session"}><span /></div> : <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法恢复会话" : "Couldn't restore your session"}</h1><p>{language === "zh" ? "连接可能暂时中断。重试不会退出账号。" : "The connection may be temporarily unavailable. Retrying won't sign you out."}</p><button type="button" onClick={auth.refresh}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section>}</main></div>;
+  if (sessionGate && !unknownPage) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp?v=4" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={auth.loading}>{auth.loading ? <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复会话" : "Restoring session"}><span /></div> : <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法恢复会话" : "Couldn't restore your session"}</h1><p>{language === "zh" ? "连接可能暂时中断。重试不会退出账号。" : "The connection may be temporarily unavailable. Retrying won't sign you out."}</p><button type="button" onClick={auth.refresh}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section>}</main></div>;
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
     {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
-      <div className="header-actions"><GithubStarLink language={language} />{isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
+      <div className="header-actions"><GithubStarLink language={language} /><ThemeToggle language={language} />
+          {isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={() => { const next = language === "en" ? "zh" : "en"; if (isPublicEntry) window.history.replaceState({}, "", publicPath(next)); setLanguage(next); }}>{t.language}</button>}
       <AccountMenu language={language} session={auth.session} loading={auth.loading && !authenticated} unavailable={auth.unavailable} disabled={generatingSchema} signingOut={signingOut} onLibrary={enterLibrary} onNew={goHome} onModels={enterProviders} onHelp={() => setShowSettings(true)} onSignOut={signOut} onRefresh={auth.refresh} />
     </div></div></header>}
 
@@ -1294,7 +1297,7 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
               <span className="drop-icon"><Glyph name="upload" size={file ? 18 : 22} /></span><span className="drop-file-details"><strong>{file ? file.name : t.drop}</strong><small>{file ? `${formatBytes(file.size)} · ${language === "zh" ? "点击替换视频" : "Choose a different video"}` : fileHint}</small></span>
             </div> : <label className="url-field"><span><Glyph name="link" size={16} />{t.publicUrl}</span><input ref={urlInputRef} type="text" inputMode="url" value={url} onChange={(event) => { setUrl(event.target.value); if (sourceIssue) { setError(""); setSourceIssue(false); } }} placeholder={t.urlPlaceholder} aria-invalid={sourceError} aria-describedby={sourceError ? "analysis-form-error" : undefined} /><small>{t.urlHint}</small></label>}
             {mode === "upload" && file && filePreviewUrl && <section className="video-source-preview" aria-label={language === "zh" ? "本地视频预览" : "Local video preview"}>
-              {filePreviewUnavailable ? <p role="status">{language === "zh" ? "浏览器不能预览这个格式，但你仍可尝试分析。" : "This browser cannot preview the format. You can still try analyzing it."}</p> : <video src={filePreviewUrl} controls muted playsInline preload="auto" onError={() => setFilePreviewUnavailable(true)} onLoadedMetadata={event => {
+              {filePreviewUnavailable ? <p role="status">{language === "zh" ? "浏览器不能预览这个格式，但你仍可尝试分析。" : "This browser cannot preview the format. You can still try analyzing it."}</p> : <WorkspacePlayer language={language} key={filePreviewUrl} src={filePreviewUrl} aria-label={file.name} muted preload="auto" onError={() => setFilePreviewUnavailable(true)} onLoadedMetadata={event => {
                 const duration = event.currentTarget.duration;
                 setFileDuration(Number.isFinite(duration) ? duration : null);
                 const validation = sourceFileValidation(file, duration);
@@ -1498,7 +1501,21 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     <div className="result-utility-bar"><span><i aria-hidden="true" />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版链接 · 持有链接的人可查看" : "Legacy link · anyone with this link can view") : (language === "zh" ? "私人视频 · 仅登录本人账号后可见" : "Private video · only your signed-in account")}</span><div><button type="button" onClick={() => exportNotes("markdown")}>{language === "zh" ? "导出分析" : "Export analysis"}<small>.md <Icon name="download" size={13} /></small></button></div></div>
     {resultNotice && <p className="result-notice" role="status">{resultNotice}</p>}
 
-    <div className="video-stage"><div className="video-stage-player"><video ref={videoRef} src={result.videoUrl} poster={result.frames[0]?.url} controls playsInline preload="metadata" onLoadedMetadata={applyPendingSeek} onTimeUpdate={followPlayback} onSeeked={followPlayback}>{trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}</video>{activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>}<button type="button" className={`cc-toggle ${showSubtitles ? "on" : ""}`} aria-pressed={showSubtitles} onClick={() => setShowSubtitles((value) => !value)} title={showSubtitles ? t.subtitlesOn : t.subtitlesOff}><Glyph name="cc" size={13} />{t.subtitlesToggle}</button></div><div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span><span>{formatTime(currentMs)} / {formatTime(result.durationMs)}</span></div></div>
+    <div className="video-stage">
+      <div className="video-stage-player">
+        <WorkspacePlayer ref={videoRef} language={language} src={result.videoUrl} poster={result.frames[0]?.url}
+          aria-label={result.title || t.resultFallback} duration={result.durationMs / 1000} preload="metadata"
+          onLoadedMetadata={applyPendingSeek} onTimeUpdate={followPlayback} onSeeked={followPlayback}
+          captions={displayCues.length ? {
+            visible: showSubtitles,
+            toggle: () => setShowSubtitles((value) => !value),
+            overlay: activeSubtitle && <div className="video-subtitle">{activeSubtitle.speaker != null && String(activeSubtitle.speaker).trim() ? <span>{t.speaker} {activeSubtitle.speaker}</span> : null}<p>{activeSubtitle.text}</p>{bilingual && activeSubtitle.originalText && activeSubtitle.originalText !== activeSubtitle.text ? <small>{activeSubtitle.originalText}</small> : null}</div>
+          } : undefined}>
+          {trackUrl && <track kind="subtitles" src={trackUrl} srcLang={subtitleLanguage === "original" ? undefined : subtitleLanguage} label={language === "zh" ? "字幕" : "Subtitles"} />}{t.browserNoVideo}
+        </WorkspacePlayer>
+      </div>
+      <div className="video-stage-caption"><span>{selected?.caption || t.reviewing}</span></div>
+    </div>
     <EvidenceTimeline duration={result.durationMs} current={currentMs} chapters={result.chapters || []} frames={result.frames} language={language} onSeek={ms => syncToTime(ms, false)} />
     <div className="stat-row"><div><span>{t.duration}</span><strong>{formatTime(result.durationMs)}</strong></div><div><span>{t.frames}</span><strong>{result.frames.length}</strong></div><div><span>{t.subtitleLines}</span><strong>{displayCues.length}</strong></div><div><span>{t.autoDelete}</span><strong className="persistent-status">{t.replayReady}</strong></div></div>
   </div>

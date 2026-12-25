@@ -8,14 +8,14 @@ type GuideFigure = "upload" | "result" | "library";
 
 const figures = {
   en: {
-    upload: { width: 1120, height: 795, title: "Choose a source", caption: "Preview the video before starting." },
-    result: { width: 1280, height: 1178, title: "Review a moment", caption: "The checkout button appears at 0:04." },
-    library: { width: 1120, height: 797, title: "Find a moment later", caption: "My videos searches original captions and chapter summaries." }
+    upload: { width: 1120, height: 790, title: "Choose a source", caption: "Preview the video before starting." },
+    result: { width: 1280, height: 830, title: "Review a moment", caption: "The train passes at 0:04." },
+    library: { width: 1120, height: 790, title: "Find a moment later", caption: "My videos searches original captions and chapter summaries." }
   },
   zh: {
-    upload: { width: 1120, height: 799, title: "选择视频来源", caption: "开始前可以预览视频。" },
-    result: { width: 1280, height: 1180, title: "核对视频片段", caption: "第 4 秒出现了结账按钮。" },
-    library: { width: 1120, height: 778, title: "稍后查找片段", caption: "「我的视频」可搜索原始字幕和章节摘要。" }
+    upload: { width: 1120, height: 790, title: "选择视频来源", caption: "开始前可以预览视频。" },
+    result: { width: 1280, height: 830, title: "核对视频片段", caption: "第 4 秒，电车驶过海边。" },
+    library: { width: 1120, height: 790, title: "稍后查找片段", caption: "「我的视频」可搜索原始字幕和章节摘要。" }
   }
 } as const;
 
@@ -42,10 +42,10 @@ export default function GuidePage({ language }: { language: PublicLanguage }) {
             <h1>{copy.guideTitle}</h1>
             <p className="guide-description">{copy.guideIntro}</p>
             <div className="guide-actions family-actions">
-              <a className="family-primary" href={home + "#sample"}><Icon name="play" size={16} />{zh ? "试试字幕搜索" : "Try the sample"}</a>
+              <a className="family-primary" href={home + "#sample"}><Icon name="search" size={16} />{copy.sampleCta}</a>
               <a className="guide-workspace-link" href={home}>{zh ? "分析自己的视频" : "Analyze your own video"}<Icon name="arrow-up-right" size={16}/></a>
             </div>
-            <p className="guide-fixture-note">{zh ? "下方为本地测试截图，使用无声示例视频和手写字幕。" : "Screenshots show local test results with a silent clip and handwritten captions."}</p>
+            <p className="guide-fixture-note">{zh ? "本地测试截图使用无声短片和手写字幕。" : "Screenshots show local test results with a silent clip and scripted captions."}</p>
           </header>
         <nav className="guide-toc" aria-label={zh ? "本页目录" : "On this page"}>
           <strong>{zh ? "本页目录" : "On this page"}</strong>

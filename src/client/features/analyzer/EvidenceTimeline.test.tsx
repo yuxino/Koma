@@ -11,11 +11,11 @@ describe("source evidence time scale", () => {
     expect(proportion(12,0)).toBe(0);
   });
   it("renders a keyboard-seekable scale with actual chapter and keyframe timings", () => {
-    const html = renderToStaticMarkup(<EvidenceTimeline duration={12000} current={4000} chapters={[{startMs:4000,endMs:8000,title:"Checkout"}]} frames={[{atMs:8000}]} language="en" onSeek={()=>undefined} />);
+    const html = renderToStaticMarkup(<EvidenceTimeline duration={12000} current={4000} chapters={[{startMs:4000,endMs:8000,title:"Railway"}]} frames={[{atMs:8000}]} language="en" onSeek={()=>undefined} />);
     expect(html).toContain('aria-label="Seek video"');
     expect(html).toContain('max="12000"');
     expect(html).toContain('aria-valuetext="0:04"');
-    expect(html).toContain('title="Checkout"');
+    expect(html).toContain('title="Railway"');
     expect(html).toContain('Video evidence timeline');
   });
   it("does not invent a time scale without a duration", () => {

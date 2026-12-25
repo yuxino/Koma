@@ -39,7 +39,7 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
               event.preventDefault();
               example.current.trySearch();
             }}>
-            <Icon name="search" size={18} />{zh ? "试搜「结账」" : "Try “checkout”"}
+            <Icon name="search" size={18} />{copy.sampleCta}
           </a>
         </div>
         <p className="family-meta">{signInAvailable ? copy.loginNote : <>{copy.loginUnavailable} <button type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={14} /></button></>}</p>
@@ -70,7 +70,7 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
       </div>
     </section>
     <footer className="koma-footer">
-      <strong>Koma</strong>
+      <a className="family-brand" href={publicPath(language)}><img src="/koma-family-logo-256.webp?v=4" width="34" height="34" alt="" />Koma</a>
       <a href={publicPath(language, "guide")}>{copy.guideCta}</a>
       <a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}#${zh ? "数据与隐私" : "data-and-privacy"}`} target="_blank" rel="noreferrer">{copy.privacyLink}</a>
       <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">GitHub</a>

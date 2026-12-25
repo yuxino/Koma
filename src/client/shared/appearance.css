@@ -1,0 +1,38 @@
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #161817;
+  --paper-bg: #161817;
+  --ink: #f2f3ef;
+  --body-copy: #bec3bc;
+  --hairline: #343835;
+}
+.theme-change::view-transition-old(root), .theme-change::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html button.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+html button.theme-toggle:is(:hover, :focus-visible) { background: #8b93871f; }
+.theme-toggle svg { grid-area: 1/1; width: 19px; height: 19px; transition: transform .36s ease, opacity .2s; }
+html:not([data-theme="dark"]) .theme-toggle .day-icon,
+html[data-theme="dark"] .theme-toggle .night-icon { transform: scale(.3) rotate(-65deg); opacity: 0; }
+html .theme-toggle:hover svg { rotate: 14deg; }
+html[data-theme="dark"] .theme-toggle { color: #ffda89; }
+@media(max-width: 600px) {
+  html button.theme-toggle { width: 32px; height: 36px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .theme-toggle svg { transition: none; }
+}

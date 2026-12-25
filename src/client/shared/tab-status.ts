@@ -91,7 +91,7 @@ const copy = {
 
 const RUNNING_MARKS = ["⏳", "⌛"] as const;
 const FAVICON_LINK_ID = "koma-tab-status-icon";
-const ORIGINAL_FAVICON = "/favicon-48.png?v=family-3";
+const ORIGINAL_FAVICON = "/favicon-48.png?v=family-4";
 
 export function clampPercent(value: number | null | undefined): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;

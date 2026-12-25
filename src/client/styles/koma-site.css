@@ -189,7 +189,7 @@
 .koma-questions details[open] summary svg, .field-options[open] summary svg { transform: rotate(180deg); }
 .koma-questions details p { padding-bottom: 20px; }
 .koma-footer { padding-block: 28px; color: var(--body-copy); }
-.koma-footer strong { font-size: 20px; letter-spacing: -.05em; color: var(--ink); margin-right: auto; }
+.koma-footer .family-brand { font-size: 20px; letter-spacing: -.05em; color: var(--ink); margin-right: auto; }
 @media (max-width: 960px) {
   .koma-sample { padding: 0 4% 4%; }
   .koma-examples article { grid-template-columns: 1fr; }
@@ -204,12 +204,11 @@
 @media (max-width: 540px) {
   .koma-tools { gap: 12px; }
   .koma-masthead .family-bar { gap: 8px; font-size: 13px; }
-  .koma-footer strong { flex: 1 0 100%; }
+  .koma-footer .family-brand { flex: 1 0 100%; }
   .koma-sample > header { min-height: 44px; }
 }
 @media (max-width: 375px) {
   .koma-tools { gap: 8px; }
-  .koma-tools .github-star-count { display:none; }
   .koma-masthead .family-cta { padding-inline: 10px; }
   .koma-masthead .family-brand { font-size: 18px; gap: 5px; }
   .koma-home .family-hero .family-actions { gap: 8px 14px; }
@@ -265,4 +264,66 @@
   .app-shell.companion-ui.workspace-ui .workspace-compose .capture-card { padding:0; border:0; background:transparent; }
   .app-shell.companion-ui.workspace-ui .workspace-compose .drop-zone { min-height:180px; }
   .app-shell.companion-ui.workspace-ui .workspace-compose .workbench-analysis { padding-left:0; }
+}
+
+.koma-tools { gap:12px; }
+.koma-tools .language-picker summary { display:flex; align-items:center; justify-content:center; min-height:38px; gap:6px; list-style:none; cursor:pointer; color:var(--body-copy); }
+.koma-tools .language-picker summary::-webkit-details-marker { display:none; }
+.koma-tools .language-picker[open] summary svg:last-child { transform:rotate(180deg); }
+.app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) a.github-star {
+  display:inline-flex; gap:5px; align-items:center; min-height:38px; border:1px solid var(--hairline);
+  border-radius:11px; padding-inline:10px; background:transparent;
+}
+.app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) .github-star-count {
+  display:inline; font-size:13px; font-weight:550; color:inherit; padding:0; border:0;
+}
+.koma-footer .family-brand img { width:34px; height:34px; }
+.family-hero .koma-sample { padding:0 9% 3.5%; aspect-ratio:4/3; align-content:center; }
+.koma-sample > header { min-height:38px; }
+.koma-sample .sample-lines { min-height:105px; }
+.koma-sample .sample-lines button { min-height:35px; padding-block:5px; }
+.koma-sample .sample-tools :is(button,.sample-search input) { min-height:38px; }
+@media(max-width:980px) {
+  .koma-tools { gap:8px; }
+  .koma-tools summary span,.koma-tools summary svg:last-child { display:none; }
+  .koma-tools .language-picker summary { width:36px; }
+}
+@media(max-width:590px) {
+  .app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) a.github-star { padding-inline:7px; min-height:36px; gap:3px; }
+  .koma-tools { gap:4px; }
+  .koma-tools .language-picker summary { width:32px; }
+}
+@media(max-width:359px) {
+  .koma-masthead .family-brand { font-size:0; gap:0; }
+  .koma-home .family-hero .koma-sample { padding-bottom:2%; }
+}
+@container (max-width:460px) {
+  .koma-sample > header { min-height:34px; font-size:12px; }
+  .koma-sample .sample-lines { display:flex; min-height:44px; }
+  .koma-sample .sample-lines button { flex:1; display:flex; align-items:center; justify-content:center; min-height:44px; font-size:13px; gap:6px; padding-inline:5px; }
+  .sample-lines button[aria-pressed="true"] { box-shadow:inset 0 -3px #c17b42; }
+  .koma-sample .sample-lines { --chapter-arrow: none; }
+  .koma-sample .sample-lines[data-filtered="false"] button strong { display:inline; font-size:12px; }
+  .sample-lines[data-filtered="false"] button > span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .koma-sample .sample-lines[data-filtered="true"] { flex-direction:column; }
+  .koma-sample .sample-lines[data-filtered="true"] button { justify-content:start; padding-inline:10px; }
+}
+@container (max-width:320px) {
+  .koma-sample .sample-lines[data-filtered="false"] button { gap:3px; flex-direction:column; }
+}
+@media(max-width:960px) {
+  .family-hero .koma-sample { padding:0 5% 4%; }
+}
+.app-shell.companion-ui.workspace-ui .koma-home .sample-lines[data-filtered="true"] { display:flex; flex-direction:column; justify-content:center; }
+@container (max-width:460px) {
+  .koma-sample .sample-lines button time { line-height:1.2; }
+}
+@media(min-width:1110px) {
+  .family-hero .koma-sample { padding-inline:10.75%; padding-bottom:3%; }
+  .koma-sample > header { min-height:36px; }
+  .koma-sample .sample-lines button { min-height:33px; }
+  .koma-sample .sample-lines { min-height:99px; }
+}
+@media(max-width:590px) {
+  .app-shell.companion-ui.workspace-ui .koma-tools .github-star-label { display:none; }
 }

@@ -8,9 +8,9 @@
 Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct MP4 URL to find the key moments and turn the results into notes or spreadsheets.
 
 
-[![Koma interactive video evidence demo](public/koma-sample-poster.webp)](https://koma.yuxino.cn/)
+[![Koma interactive video evidence demo](public/koma-coast.webp)](https://koma.yuxino.cn/)
 
-This is the original silent design review fixture. The public site lets you search its scripted captions, seek to evidence chapters, and export SRT. The sample is authored, not an AI analysis result.
+Search the sample captions of *A Day by the Sea* for “train” to jump to 0:04. Download the captions as an SRT file.
 
 ## Features
 

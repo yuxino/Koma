@@ -8,9 +8,9 @@
 Koma 是可自行部署的 AI 视频分析工具。上传视频或粘贴 MP4 直链，快速找到视频重点，并把结果整理成笔记或表格。
 
 
-[![Koma interactive video evidence demo](public/koma-sample-poster.webp)](https://koma.yuxino.cn/zh/)
+[![Koma interactive video evidence demo](public/koma-coast.webp)](https://koma.yuxino.cn/zh/)
 
-这是为 Koma 制作的无声设计评审示例。官网可以直接搜索示例字幕、定位章节和下载 SRT；示例内容为人工编写，并非 AI 分析结果。
+在《海边一日》的示例字幕里搜「电车」，就能跳到第 4 秒。字幕可下载为 SRT。
 
 ## 功能
 

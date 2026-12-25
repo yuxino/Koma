@@ -16,6 +16,7 @@ export const publicCopy = {
     authUnavailable: "GitHub sign-in is unavailable. Please try again shortly.",
     authIncomplete: "Sign-in wasn’t completed. Please try GitHub again.",
     guideCta: "How to use Koma",
+    sampleCta: "Try caption search",
     stepsTitle: "Turn a video into notes",
     steps: [
       { title: "Choose a video", text: "Sign in with GitHub, then upload a file or paste a direct MP4 link." },
@@ -26,7 +27,7 @@ export const publicCopy = {
     useCases: [
       { title: "Lessons", text: "List each concept, an example and the timestamp." },
       { title: "Meetings", text: "What did we decide? Who’s responsible for each task?" },
-      { title: "Product videos", text: "List each product, its price and when it first appears." }
+      { title: "Travel videos", text: "List the places we visited and when each appears." }
     ] satisfies PublicUseCase[],
     faqTitle: "Common questions",
     faq: [
@@ -44,12 +45,12 @@ export const publicCopy = {
     sourceLink: "Source and setup guide",
     issues: "Report an issue",
     guideTitle: "How to use Koma",
-    guideIntro: "Find “checkout” in a design meeting and download the captions.",
+    guideIntro: "Find the train in A Day by the Sea and download the captions.",
     guideSections: [
       { title: "1. Sign in", text: "Continue with GitHub, then open New analysis. Koma only reads your public profile." },
       { title: "2. Choose a video", text: "Upload a file or paste a direct MP4 link. Signed download links work. YouTube and Bilibili pages do not." },
-      { title: "3. Describe the result", text: "Try “List the buttons to change and why.” Or start with a template. For a table, choose your columns before you run the analysis." },
-      { title: "4. Find a moment", text: "Search the captions for “checkout” and click the match to jump to 0:04. Chapters, tags and key frames also link to the source. For translated captions, choose a language." },
+      { title: "3. Describe the result", text: "Try “List each scene and its start time.” You can also edit a template or choose your own table columns." },
+      { title: "4. Find a moment", text: "Search for “train” and click the caption to jump to 0:04. You can also click a chapter, tag or key frame." },
       { title: "5. Export your notes", text: "Save notes as Markdown or captions as SRT. For custom fields, you can also choose JSON, CSV or TXT. In My videos, Find moments searches the last 200 completed videos without using a model." }
     ] satisfies PublicStep[],
     guideNotesTitle: "Usage limits",
@@ -70,6 +71,7 @@ export const publicCopy = {
     authUnavailable: "暂时无法连接 GitHub，请稍后重试。",
     authIncomplete: "登录未完成，请重新通过 GitHub 登录。",
     guideCta: "如何使用 Koma",
+    sampleCta: "试搜字幕",
     stepsTitle: "把视频整理成笔记",
     steps: [
       { title: "选个视频", text: "用 GitHub 登录后，上传本地文件或粘贴 MP4 直链。" },
@@ -80,7 +82,7 @@ export const publicCopy = {
     useCases: [
       { title: "课程", text: "列出知识点、例子和对应的时间。" },
       { title: "会议", text: "会上定了哪几件事？谁负责跟进？" },
-      { title: "产品视频", text: "把商品名、价格和首次出镜时间列成表。" }
+      { title: "旅行视频", text: "列出去过的地方和对应的时间。" }
     ] satisfies PublicUseCase[],
     faqTitle: "常见问题",
     faq: [
@@ -98,12 +100,12 @@ export const publicCopy = {
     sourceLink: "源码与部署指南",
     issues: "反馈问题",
     guideTitle: "如何使用 Koma",
-    guideIntro: "搜「结账」回看设计评审，再下载字幕。",
+    guideIntro: "在《海边一日》里找到电车，下载字幕。",
     guideSections: [
       { title: "1. 登录", text: "用 GitHub 登录，打开「新建分析」。Koma 只读取公开账号信息。" },
       { title: "2. 选择视频", text: "上传本地文件，或粘贴 MP4 下载直链。带签名的下载地址也可以。YouTube、哔哩哔哩等平台的播放页不能直接用。" },
-      { title: "3. 写下你的要求", text: "比如「把要改的按钮和原因列成表」。也可以选一个模板再修改。需要指定表格列名时，先在「自定义导出字段」里设置。" },
-      { title: "4. 找到原片片段", text: "搜「结账」，点命中的字幕就会跳到第 4 秒。点章节、标签或关键帧也能跳回原片。需要翻译字幕时，再选择语言。" },
+      { title: "3. 写下你的要求", text: "比如「列出每个镜头和开始时间」。也可以修改模板，或在「自定义导出字段」里设置列名。" },
+      { title: "4. 找到原片片段", text: "搜「电车」，点字幕跳到第 4 秒。点章节、标签或关键帧也能回看原片。" },
       { title: "5. 导出笔记", text: "笔记存成 Markdown，字幕下载成 SRT。自定义字段还支持 JSON、CSV 和 TXT。下次从「我的视频」里搜索最近 200 个已完成的视频，不必再调用模型。" }
     ] satisfies PublicStep[],
     guideNotesTitle: "使用限制",

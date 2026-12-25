@@ -1,9 +1,11 @@
+import { WorkspacePlayer } from "../../shared/vido/WorkspacePlayer.js";
 import { useEffect, useState } from "react";
 import { classifyVideoProbe } from "./admin-dashboard.js";
 
 type PlayerState = "missing" | "loading" | "ready" | "unsupported" | "unauthorized" | "failed";
 
-export function AdminVideoPlayer({ jobId, mediaAvailable, mimeType, videoUrl, labels }: {
+export function AdminVideoPlayer({ language = "en", jobId, mediaAvailable, mimeType, videoUrl, labels }: {
+  language?: "zh" | "en";
   jobId: string;
   mediaAvailable: boolean;
   mimeType?: string | null;
@@ -29,18 +31,18 @@ export function AdminVideoPlayer({ jobId, mediaAvailable, mimeType, videoUrl, la
   if (state === "unsupported") return <PlayerMessage text={labels.unsupported} />;
   return <div className="admin-video-stage">
     {state === "loading" && <p className="admin-video-status" role="status">{labels.loading}</p>}
-    <video
+    <WorkspacePlayer
+      language={language}
+      aria-label={language === "zh" ? "任务视频" : "Job video"}
       key={src}
       src={src}
-      controls
-      playsInline
       preload="metadata"
       data-mime={mimeType || "video/mp4"}
       onLoadedMetadata={() => setState("ready")}
       onError={() => setState("unsupported")}
     >
       {labels.unsupported}
-    </video>
+    </WorkspacePlayer>
   </div>;
 }
 

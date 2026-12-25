@@ -1,0 +1,173 @@
+/* Loaded with the shell so the static guide and session restore use the same palette. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: var(--paper-bg, #161817);
+  --paper-2: #292d2a;
+  --surface: #202320;
+  --surface-strong: #282c29;
+  --ink-2: var(--body-copy, #bec3bc);
+  --muted: #acb1aa;
+  --line: var(--hairline, #343835);
+  --line-strong: #717971;
+  --warm: #f5bd90;
+  --accent: var(--warm);
+  --accent-deep: var(--warm);
+  --accent-soft: #43342a;
+  --danger: #ffaaa1;
+  --danger-soft: #442824;
+  --warning: #f3c48b;
+  --ok: #9ddcbb;
+  --control-text: #191b19;
+  --control: #edf0e9;
+  --control-hover: #fff;
+  --shadow-soft: 0 14px 36px #0003;
+  background: var(--paper);
+}
+
+/* The legacy layout sets its own palette at several component boundaries. */
+:root[data-theme="dark"] :is(body, .session-bootstrap-shell, .app-shell.companion-ui.workspace-ui, .admin-shell),
+:root[data-theme="dark"] .app-shell.companion-ui.workspace-ui :is(.workspace-library, .progress-layout, .result-layout) {
+  --paper: var(--paper-bg, #161817);
+  --paper-2: #292d2a;
+  --surface: #202320;
+  --surface-strong: #282c29;
+  --quiet: var(--paper-2);
+  --ink: #f2f3ef;
+  --ink-2: var(--body-copy, #bec3bc);
+  --muted: #acb1aa;
+  --line: var(--hairline, #343835);
+  --line-strong: #717971;
+  --accent: var(--warm);
+  --accent-deep: var(--warm);
+  --accent-soft: #43342a;
+  --danger: #ffaaa1;
+  --danger-soft: #442824;
+  --ok: #9ddcbb;
+  color: var(--ink);
+  background-color: var(--paper);
+}
+
+:root[data-theme="dark"] :is(.app-shell.companion-ui.workspace-ui, .admin-shell, .session-bootstrap-shell) {
+  ::selection { background: #825634; color: #fff; }
+  :is(button, a, summary, input, textarea, select, [role="button"]):focus-visible {
+    outline: 2px solid var(--warm);
+    outline-offset: 2px;
+  }
+  :is(input, textarea)::placeholder { color: #a5aba3; }
+  :is(input, textarea, select) { accent-color: var(--warm); }
+  :is(input, select, textarea):focus { border-color: var(--warm); box-shadow: none; background-color: var(--surface-strong); }
+  :is(.family-primary, .family-cta, .primary-button, .result-actions .restart-button, .session-bootstrap-retry button) {
+    background: var(--control);
+    color: var(--control-text);
+    border-color: var(--control);
+  }
+  :is(.family-primary, .family-cta, .primary-button, .result-actions .restart-button):hover:not(:disabled) {
+    background: var(--control-hover);
+    color: var(--control-text);
+    border-color: var(--control-hover);
+  }
+  :is(.header-button, .secondary-button, .modal-close, .text-button):hover:not(:disabled) { background-color: var(--surface-strong); }
+  :is(.site-header, .session-bootstrap-header) { background-color: var(--paper); }
+}
+
+/* Public pages. The player, screenshots, logos and artwork retain their colors. */
+:root[data-theme="dark"] .app-shell.companion-ui.workspace-ui {
+  .family-meta { color: var(--ink-2); }
+  .koma-sample {
+    background: #352c26;
+    box-shadow: inset 0 0 0 1px #46382e;
+  }
+  .koma-sample .sample-tools, .sample-lines { background: var(--surface); }
+  .sample-tools:focus-within { box-shadow: inset 0 0 0 2px var(--warm); }
+  .sample-search input, .sample-search input:focus { color: var(--ink); background: transparent; outline: none; }
+  .sample-lines { box-shadow: 0 12px 22px -12px #0008; }
+  .sample-lines button:hover { background: var(--paper-2); }
+  .sample-lines button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--warm); }
+  :is(.sample-lines, .moment-row, .transcript-line) mark { color: #fff1dd; background: #815327; }
+  .koma-steps li::before, .sample-tools button:hover, .guide-step-number,
+  :is(.koma-questions, .field-options) summary:hover { color: var(--warm); }
+  .guide-figure > a { background: var(--surface); }
+  .guide-figure img { background-color: var(--paper); }
+  :is(.guide-source, .guide-toc, .guide-figure, .koma-footer, .koma-section) a:hover { color: var(--ink); }
+  .guide-workspace-link:hover { background: var(--surface-strong); }
+  .welcome-error { color: var(--danger); background: var(--danger-soft); border-color: #73423c; }
+  .site-header :is(.account-trigger, .language-button):hover { background: var(--paper-2); }
+  .site-header .account-initial, .account-loading { background: var(--line); color: var(--ink); }
+  .account-panel, .account-login, .info-modal, .advanced-dialog {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line-strong);
+    box-shadow: 0 12px 40px #0005;
+  }
+  .account-panel > button:hover { background: var(--line); }
+  .modal-backdrop, .advanced-dialog::backdrop { background: #030504b8; }
+  .demo-mode-banner, .user-providers :is(input, select) {
+    background: var(--surface);
+    color: var(--ink-2);
+    border-color: var(--line-strong);
+  }
+  .user-providers-actions { background: var(--paper); }
+}
+
+:root[data-theme="dark"] .app-shell.companion-ui.workspace-ui .workspace-compose {
+  .capture-card, .capture-foot { background: var(--surface); }
+  .mode-switch { background: var(--paper); }
+  .mode-switch button.selected { background: var(--line); color: var(--ink); }
+  .mode-switch button:hover { color: var(--ink); }
+  .drop-icon { background: var(--paper-2); color: var(--ink); border-color: var(--line-strong); }
+  .drop-zone { background: var(--paper); border-color: #747f75; }
+  .drop-zone.has-file, .drop-zone:hover { background: var(--paper-2); border-color: var(--muted); }
+  :is(.url-field input, .analysis-request-field textarea, .starter-templates button, .json-workflow) {
+    color: var(--ink);
+    background-color: var(--paper);
+    border-color: var(--line-strong);
+  }
+  :is(.starter-templates, .analysis-suggestions) button:hover { background: var(--line); border-color: var(--muted); }
+  .analysis-suggestions button.selected { background: var(--accent-soft); border-color: #aa7752; }
+  .json-workflow.configured .json-workflow-status > span { background: var(--ok); }
+  :is(.config-memory button, .json-workflow-actions button) { color: var(--ink); }
+  .capture-foot .primary-button { background: var(--control); color: var(--control-text); }
+}
+@media (max-width: 800px) {
+  :root[data-theme="dark"] .app-shell.companion-ui.workspace-ui .workspace-compose :is(.capture-card, .capture-foot) { background: var(--paper); }
+}
+
+:root[data-theme="dark"] .app-shell.companion-ui.workspace-ui .workspace-library {
+  .library-filters button[aria-pressed="true"] { background: var(--control); color: var(--control-text); }
+  .moment-row { background: var(--surface); }
+  .moment-row:hover { background: var(--paper-2); }
+  .moment-search-field:focus-within { outline-color: var(--warm); }
+  .moment-search-field input:focus { background: transparent; outline: 0; }
+}
+:root[data-theme="dark"] .app-shell.companion-ui.workspace-ui .result-layout {
+  .video-stage-caption { color: var(--ink-2); }
+  .cc-toggle.on { background-color: var(--control); color: var(--control-text); }
+  .evidence-segment { background: #765139; }
+  .evidence-marker { background: var(--warm); }
+  .evidence-seek input { accent-color: var(--warm); background: transparent; }
+  .result-view-switch button[aria-pressed="true"] { border-color: var(--warm); }
+  .transcript-list { scrollbar-color: var(--line-strong) var(--surface); }
+  .transcript-line.search-current { background: var(--accent-soft); border-left-color: var(--warm); }
+  .transcript-line mark { color: #fff1dd; background: #815327; border-color: var(--warm); }
+  .subtitle-toolbar .subtitle-translate-action { background: var(--surface-strong); }
+  .subtitle-toolbar .subtitle-translate-action:hover:not(:disabled) { background-color: var(--line); }
+  .subtitle-inline-error { color: var(--danger); background-color: var(--danger-soft); border-color: var(--danger); }
+  .result-delete-button:hover { color: var(--danger); }
+  .frame-preview { background: var(--surface); }
+}
+
+:root[data-theme="dark"] .admin-shell {
+  :is(.admin-login, .admin-message, .job-table-wrap, .provider-card) { background: var(--surface); }
+  :is(input, select) { color: var(--ink); background: var(--paper); }
+  :is(input, select):focus { border-color: var(--warm); }
+  .admin-filters { background: var(--paper-2); }
+  .admin-filters button:hover { background: var(--line); }
+  .admin-filters button[aria-pressed="true"] { color: var(--control-text); background: var(--control); }
+  .status-dot.processing, .status-dot.queued { background: var(--warm); }
+  .status-dot.done { background: var(--ok); }
+  .job-actions .secondary-button:is(:hover, [aria-expanded=true]):not(:disabled) { background: var(--line); }
+  .user-table tbody tr:not(:has(.empty-cell)):hover, .job-table tbody .admin-job-expanded { background: var(--paper-2); }
+  .admin-avatar-fallback { color: var(--ink); background: var(--line); }
+  .key-state:not(.configured) { color: var(--warning); }
+  .admin-detail-backdrop::backdrop { background: #030504b8; }
+}

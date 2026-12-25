@@ -12,6 +12,8 @@ describe("public guide", () => {
     for (const kind of ["upload", "result", "library"]) {
       expect(html).toContain(`src="/koma-guide-${language}-${kind}.webp"`);
     }
+    expect(html).toContain(language === "zh" ? "试搜字幕" : "Try caption search");
+    expect(html).toContain(language === "zh" ? "搜「电车」" : "Search for “train”");
     expect(html).toContain('loading="lazy"');
     expect(html).toContain('decoding="async"');
     expect(html).toContain(`href="${language === "zh" ? "/zh/" : "/"}#sample"`);

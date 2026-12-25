@@ -23,6 +23,7 @@ export function GithubStarLink({ language }: { language: "zh" | "en" }) {
   const title = language === "zh" ? `${count} 个 GitHub Star · 最近核对：${checked}` : `${count} GitHub ${stars} · Checked ${checked}`;
   return <a className="github-star" href={REPOSITORY_URL} target="_blank" rel="noreferrer" aria-label={label} title={title}>
     <span className="github-star-label"><GithubMark /><span>Star</span></span>
+    <svg className="repo-star" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="#f7c64d" stroke="#d79d1d" strokeWidth="1.6" strokeLinejoin="round"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1Z" /></svg>
     <span className="github-star-count" aria-hidden="true">{displayCount}</span>
   </a>;
 }

@@ -1,27 +1,28 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { SamplePlayer, type SamplePlayback } from "./SamplePlayer.js";
 import { Icon } from "../../shared/Icon.js";
 
 type Language = "en" | "zh";
 const sampleLines = [
-  { seconds: 0, end: 4, en: "Start with the page title and product image.", zh: "先看页面标题和商品图片。" },
-  { seconds: 4, end: 8, en: "Make the checkout button easier to find.", zh: "让结账按钮更容易找到。" },
-  { seconds: 8, end: 12, en: "Check contrast before the next review.", zh: "下次评审前检查文字对比度。" }
+  { seconds: 0, end: 4, en: "I film the sea.", zh: "我举起摄像机，拍下大海。" },
+  { seconds: 4, end: 8, en: "A train rolls along the coast.", zh: "一列电车沿海岸驶过。" },
+  { seconds: 8, end: 12, en: "The sun sets by the lighthouse.", zh: "太阳在灯塔旁落下。" }
 ] as const;
 
 const sampleCopy = {
   en: {
-    title: "Design review", sample: "Scripted example · silent", search: "Search sample captions",
-    placeholder: "Search captions", keyword: "checkout", clear: "Clear search",
-    noMatches: "No matches. Try “checkout” or clear the search.",
+    title: "A Day by the Sea", sample: "Silent sample · 12s", search: "Search sample captions",
+    placeholder: "Search captions", keyword: "train", clear: "Clear search",
+    noMatches: "No matches. Try “train”.",
     export: "Download sample SRT", loading: "Video unavailable. You can still search and export the captions.",
-    chapters: ["Product", "Checkout", "Contrast"]
+    chapters: ["Shore", "Railway", "Sunset"]
   },
   zh: {
-    title: "设计评审", sample: "无声视频 · 示例脚本", search: "搜索示例字幕",
-    placeholder: "搜索字幕", keyword: "结账", clear: "清空搜索",
-    noMatches: "没找到。试试「结账」，或清空搜索。",
+    title: "海边一日", sample: "无声示例 · 12 秒", search: "搜索示例字幕",
+    placeholder: "搜索字幕", keyword: "电车", clear: "清空搜索",
+    noMatches: "没找到。试试「电车」。",
     export: "下载示例 SRT", loading: "视频暂时不可用。仍可搜索和导出示例字幕。",
-    chapters: ["商品信息", "结账入口", "文字对比度"]
+    chapters: ["海边", "铁道", "日落"]
   }
 } as const;
 
@@ -30,8 +31,8 @@ export function timeLabel(seconds: number): string {
 }
 
 export function matchingSampleLines(language: Language, query: string) {
-  const needle = query.trim().toLocaleLowerCase();
-  return sampleLines.filter(line => line[language].toLocaleLowerCase().includes(needle));
+  const needle = query.trim().toLowerCase();
+  return sampleLines.filter(line => line[language].toLowerCase().includes(needle));
 }
 
 export function sampleSrt(language: Language): string {
@@ -44,50 +45,37 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
   const [query, setQuery] = useState("");
   const [interactive, setInteractive] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
-  // Preserve text the visitor already entered before hydration.
+  // An incoming guide link should run the same search as the homepage button.
+  // Preserve any text the visitor already entered before hydration.
   useEffect(() => {
     if (searchInput.current?.value) setQuery(searchInput.current.value);
+    else if (window.location.hash === "#sample") trySearch();
     setInteractive(true);
   }, []);
   const [active, setActive] = useState<number>(0);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const pendingSeek = useRef<number | null>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const player = useRef<SamplePlayback>(null);
   const matches = matchingSampleLines(language, query);
   function highlight(text: string) {
     const term = query.trim();
     if (!term) return text;
-    const index = text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+    const index = text.toLowerCase().indexOf(term.toLowerCase());
     if (index < 0) return text;
     return <>{text.slice(0,index)}<mark>{text.slice(index,index+term.length)}</mark>{text.slice(index+term.length)}</>;
   }
   function seek(seconds: number) {
     setActive(seconds);
-    const source = video.current;
-    if (!source || loadFailed) return;
-    source.pause();
-    if (source.readyState < 1) {
-      pendingSeek.current = seconds;
-      source.load();
-    } else source.currentTime = seconds;
+    player.current?.pauseAt(seconds);
   }
-  function ready() {
-    if (pendingSeek.current !== null && video.current) {
-      video.current.currentTime = pendingSeek.current;
-      pendingSeek.current = null;
-    }
+  function trySearch() {
+    setQuery(copy.keyword);
+    const match = matchingSampleLines(language, copy.keyword)[0];
+    if (match) seek(match.seconds);
+    requestAnimationFrame(() => {
+      sample.current?.scrollIntoView({ block: "nearest" });
+      sample.current?.querySelector<HTMLButtonElement>('.sample-lines [aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
   }
-  useImperativeHandle(ref, () => ({
-    trySearch() {
-      setQuery(copy.keyword);
-      const match = matchingSampleLines(language, copy.keyword)[0];
-      if (match) seek(match.seconds);
-      requestAnimationFrame(() => {
-        sample.current?.scrollIntoView({ block: "nearest" });
-        sample.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      });
-    }
-  }));
+  useImperativeHandle(ref, () => ({ trySearch }));
   function clearSearch() {
     setQuery("");
     searchInput.current?.focus({ preventScroll: true });
@@ -96,7 +84,7 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     const href = URL.createObjectURL(new Blob([sampleSrt(language)], { type: "application/x-subrip;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = href;
-    link.download = "koma-sample-" + language + ".srt";
+    link.download = "koma-coast-" + language + ".srt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
@@ -105,19 +93,8 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>
     </header>
-    <div className="sample-film">
-      <video ref={video} controls playsInline preload="none" poster="/koma-sample-poster.webp" aria-label={copy.title}
-        onLoadedMetadata={ready} onError={() => setLoadFailed(true)}
-        onTimeUpdate={() => {
-          const time = video.current?.currentTime ?? 0;
-          const next = sampleLines.find(line => time >= line.seconds && time < line.end);
-          if (next) setActive(next.seconds);
-        }}>
-        <source src="/koma-sample-review.mp4" type="video/mp4" />
-        <track key={language} kind="captions" srcLang={language} label={language === "zh" ? "简体中文" : "English"} src={"/koma-sample-" + language + ".vtt"} />
-      </video>
-      {loadFailed && <p role="status">{copy.loading}</p>}
-    </div>
+    <SamplePlayer ref={player} language={language} interactive={interactive} title={copy.title}
+      lines={sampleLines} failure={copy.loading} onChapter={setActive} />
     <div className="sample-tools">
       <label className="sample-search">
         <Icon name="search" size={16} />
@@ -134,12 +111,12 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       {query && <button type="button" disabled={!interactive} aria-label={copy.clear} onClick={clearSearch}><Icon name="close" size={18} /></button>}
       <button type="button" disabled={!interactive} className="sample-export" aria-label={copy.export} title={copy.export} onClick={exportSample}><Icon name="download" size={15} />SRT</button>
     </div>
-    <div className="sample-lines">
+    <div className="sample-lines" data-filtered={Boolean(query.trim())}>
       {matches.map(line => <button type="button" disabled={!interactive} key={line.seconds}
         aria-pressed={active === line.seconds} onClick={() => seek(line.seconds)}>
         <time>{timeLabel(line.seconds)}</time><strong>{copy.chapters[sampleLines.indexOf(line)]}</strong>
         <span>{highlight(line[language])}</span>
-        <Icon name="arrow-up-right" size={16} />
+        <Icon name="arrow-up-right" size={16} style={{ display: "var(--chapter-arrow, inline-block)" }} />
       </button>)}
       {matches.length === 0 && <p role="status">{copy.noMatches}</p>}
     </div>

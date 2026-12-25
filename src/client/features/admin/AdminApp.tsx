@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { adminMutation } from "./admin-request.js";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../../shared/Icon.js";
@@ -415,13 +416,13 @@ export default function AdminApp() {
   });
   const videoLabels = { missing: t.videoMissing, loading: t.videoLoading, unsupported: t.videoUnsupported, unauthorized: t.videoUnauthorized, failed: t.videoFailed };
 
-  if (session === null) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={!sessionError}>{sessionError ? <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法读取管理员会话" : "Couldn't restore administrator session"}</h1><p>{language === "zh" ? "连接可能暂时中断，请重试。" : "The connection may be temporarily unavailable. Please retry."}</p><button type="button" onClick={() => setSessionRetry(value => value + 1)}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section> : <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复管理员会话" : "Restoring administrator session"}><span /></div>}</main></div>;
+  if (session === null) return <div className="session-bootstrap-shell"><header className="session-bootstrap-header"><img src="/koma-family-logo-256.webp?v=4" width="36" height="36" alt="" /><strong>Koma</strong></header><main className="session-bootstrap-main" aria-busy={!sessionError}>{sessionError ? <section className="session-bootstrap-retry" role="status"><h1>{language === "zh" ? "暂时无法读取管理员会话" : "Couldn't restore administrator session"}</h1><p>{language === "zh" ? "连接可能暂时中断，请重试。" : "The connection may be temporarily unavailable. Please retry."}</p><button type="button" onClick={() => setSessionRetry(value => value + 1)}>{language === "zh" ? "重试连接" : "Retry connection"}</button></section> : <div className="session-bootstrap-status" role="status" aria-label={language === "zh" ? "正在恢复管理员会话" : "Restoring administrator session"}><span /></div>}</main></div>;
 
   return <div className="admin-shell">
     <header className="site-header">
       <div className="header-inner">
         <a className="admin-brand" href={language === "zh" ? "/zh/" : "/"}>
-          <img src="/koma-family-logo-256.webp" alt="" width="38" height="38" decoding="async" />
+          <img src="/koma-family-logo-256.webp?v=4" alt="" width="38" height="38" decoding="async" />
           <strong>Koma</strong><span>{t.title}</span>
         </a>
         {session.authenticated && <nav aria-label={t.subtitle}>
@@ -430,6 +431,7 @@ export default function AdminApp() {
         </nav>}
         <div className="header-actions">
           <button className="header-button" type="button" onClick={() => setLanguage(language === "en" ? "zh" : "en")}>{t.language}</button>
+          <ThemeToggle language={language} />
           <a className="header-button back-link" href={language === "zh" ? "/zh/" : "/"} aria-label={t.back}><span>{t.back}</span><Icon name="arrow-up-right" size={16} /></a>
           {session.authenticated && <button className="header-button" type="button" onClick={logout} disabled={busy} aria-label={t.logout}><Icon name="sign-out" size={16} /><span>{t.logout}</span></button>}
         </div>
@@ -438,7 +440,7 @@ export default function AdminApp() {
     {!session.enabled ? <main className="admin-centered"><AdminMessage title={t.disabled} text={t.disabledText} /></main>
       : !session.authenticated ? <main className="admin-centered">
         <form className="admin-login" onSubmit={login}>
-          <img src="/koma-family-logo-256.webp" alt="" width="74" height="74" decoding="async" />
+          <img src="/koma-family-logo-256.webp?v=4" alt="" width="74" height="74" decoding="async" />
           <h1>{t.loginTitle}</h1><p>{t.loginText}</p>
           <label><strong>{t.password}</strong>
             <input name="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" autoFocus required />
@@ -558,7 +560,7 @@ function AdminJobRows({ job, language, t, videoLabels, expanded, onTogglePlay, o
       <td data-label={t.pipeline}><span className="job-pipeline">{job.asrProvider} <Icon name="arrow-right" size={13} /> {job.visionProvider}<small>{job.visionModel || t.demo}</small></span></td>
       <td><span className="job-actions"><button className="secondary-button" type="button" onClick={onTogglePlay} disabled={!job.mediaAvailable} aria-expanded={expanded} title={job.mediaAvailable ? t.playVideo : t.playUnavailable}>{expanded ? t.collapse : t.play}</button><button className="secondary-button" type="button" onClick={onDetails}>{t.details}</button><a className="secondary-button" href={`/jobs/${job.id}`} target="_blank" rel="noreferrer">{t.view}</a><button className="danger-button" type="button" onClick={onDelete}>{t.clear}</button></span></td>
     </tr>
-    {expanded && <tr className="admin-job-player-row"><td colSpan={5}><div className="admin-inline-player"><AdminVideoPlayer jobId={job.id} mediaAvailable={job.mediaAvailable} mimeType={job.inputMimeType} videoUrl={job.videoUrl} labels={videoLabels} /></div></td></tr>}
+    {expanded && <tr className="admin-job-player-row"><td colSpan={5}><div className="admin-inline-player"><AdminVideoPlayer language={language} jobId={job.id} mediaAvailable={job.mediaAvailable} mimeType={job.inputMimeType} videoUrl={job.videoUrl} labels={videoLabels} /></div></td></tr>}
   </>;
 }
 
@@ -583,7 +585,7 @@ function JobDetailModal({ detail, loading, error, language, t, jobId, videoLabel
           : error ? <p className="admin-error job-detail-error" role="alert">{translateServerError(error, language, { preserveUnknown: true })}</p>
           : detail && <>
             <div className="admin-player-owner"><AdminAvatar owner={detail.owner} fallback={t.unclaimed} /><span><strong>{ownerLabel(detail.owner, t.unclaimed)}</strong><small>{detail.owner ? `@${detail.owner.login}` : t.unclaimed}</small></span></div>
-            <AdminVideoPlayer jobId={detail.id} mediaAvailable={detail.mediaAvailable} mimeType={detail.inputMimeType} videoUrl={detail.videoUrl} labels={videoLabels} />
+            <AdminVideoPlayer language={language} jobId={detail.id} mediaAvailable={detail.mediaAvailable} mimeType={detail.inputMimeType} videoUrl={detail.videoUrl} labels={videoLabels} />
             <div className="job-detail-meta">
               <DetailMetric label={t.status} value={`${statusLabel(detail.status, t)} · ${detail.progress.percent}%`} />
               <DetailMetric label={t.source} value={t[detail.source]} />

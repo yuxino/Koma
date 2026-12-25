@@ -13,6 +13,7 @@ describe("public welcome content", () => {
     expect(html).toContain(copy.faq[0].question);
     expect(html).toContain(copy.steps[0].title);
     expect(html).toContain('href="#sample"');
+    expect(html).toContain(language === "zh" ? "试搜字幕" : "Try caption search");
     expect(html).toContain(`href="${language === "zh" ? "/zh/guide/" : "/guide/"}"`);
     expect(html).toContain("https://github.com/yuxino/Koma");
     expect(html).not.toContain("yuxino-labs/koma");
@@ -24,6 +25,7 @@ describe("public welcome content", () => {
     expect(html).toContain(copy.checkAgain);
     expect(html).not.toContain("/api/auth/github");
     expect(html).toContain('href="#sample"');
+    expect(html).toContain(language === "zh" ? "试搜字幕" : "Try caption search");
     expect(html).toContain('id="sample"');
     expect(html).toContain('id="sample-caption-query"');
   });

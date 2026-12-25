@@ -10,7 +10,7 @@ describe("GitHub star entry", () => {
       expect(html).toContain('href="https://github.com/yuxino/Koma"');
       expect(html).toContain('aria-label="在 GitHub 上为 Koma 点 Star，299 个 Star"');
       expect(html).toContain('class="github-star-count" aria-hidden="true">299</span>');
-      expect(html).toContain("2026-12-22 06:38:35 UTC");
+      expect(html).toContain("2026-12-25 16:21:39 UTC");
       expect(fetcher).not.toHaveBeenCalled();
     } finally { fetcher.mockRestore(); }
   });
