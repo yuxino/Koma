@@ -101,3 +101,11 @@ describe("uncached GitHub star requests", () => {
     expect(request).not.toHaveBeenCalled();
   });
 });
+
+it("accepts repository name casing and displays exact counts in the guide and in the app", async () => {
+  const { describeStars } = await import("./github-stars");
+  const stars = await refreshGithubStars({ fetcher: fetcher({ full_name: "YUXINO/koma", stargazers_count: 1262 }) });
+  expect(stars).toEqual(snapshot(1262));
+  expect(describeStars(stars, "en").count).toBe("1,262");
+  expect(describeStars(stars, "zh").label).toContain("1,262");
+});

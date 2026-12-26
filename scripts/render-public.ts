@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { createServer } from "vite";
+import { build, createServer } from "vite";
 import { llmsFullTxt, llmsTxt, pageMetadata, PUBLIC_ORIGIN, sitemapXml, type PublicLanguage, type PublicPage } from "../src/client/shared/public-site.js";
 
 const template = await readFile("dist/index.html", "utf8");
@@ -32,6 +32,14 @@ const privateHead = `<script>
 })();
 </script>`;
 
+// Isolate the tiny guide entry from the application, its session and its React runtime.
+const guideBuild = await build({
+  configFile: false, publicDir: false, logLevel: "error",
+  build: { emptyOutDir: false, rollupOptions: { input: "src/client/features/analyzer/guide-header.ts" } }
+});
+const guideScript = "output" in guideBuild && guideBuild.output.find(asset => asset.type === "chunk" && asset.isEntry);
+if (!guideScript) throw new Error("The static guide needs its navigation script.");
+
 const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; marker: string }> = [
   { language: "en", page: "home", file: "dist/index.html", marker: 'id="welcome-title"' },
   { language: "zh", page: "home", file: "dist/zh/index.html", marker: 'id="welcome-title"' },
@@ -60,8 +68,9 @@ try {
     let html = base.replace('<html lang="en">', `<html lang="${entry.language === "zh" ? "zh-CN" : "en"}">`)
       .replace("</head>", `${pageMetadata(entry.language, true, entry.page)}\n${stylesheetLinks}\n</head>`)
       .replace('<div id="root"></div>', `<div id="root"${entry.page === "home" ? ' data-prerendered="true"' : ""}>${markup}</div>`);
-    // Guide pages stay static HTML so a later App hydration cannot replace the article.
-    if (entry.page === "guide") html = html.replace(/\s*<script type="module"[^>]*><\/script>/, "");
+    if (entry.page === "guide") {
+      html = html.replace(/<script type="module"[^>]*><\/script>/, `<script type="module" src="/${guideScript.fileName}"></script>`);
+    }
     const directory = entry.file.slice(0, entry.file.lastIndexOf("/"));
     await mkdir(directory, { recursive: true });
     await writeFile(entry.file, html);

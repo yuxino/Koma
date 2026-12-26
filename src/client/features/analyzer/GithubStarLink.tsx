@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { GITHUB_STAR_SNAPSHOT, refreshGithubStars } from "../../shared/github-stars.js";
+import { GITHUB_STAR_SNAPSHOT, describeStars, refreshGithubStars } from "../../shared/github-stars.js";
 import { REPOSITORY_URL } from "../../shared/public-site.js";
-import { GithubMark } from "./WelcomeScreen.js";
+import { RepositoryLink } from "../../shared/RepositoryLink.js";
+import "../../shared/repository-link.css";
 
 export function GithubStarLink({ language }: { language: "zh" | "en" }) {
   // The first render also works without a browser and always has a verified count.
@@ -14,16 +15,5 @@ export function GithubStarLink({ language }: { language: "zh" | "en" }) {
     return () => controller.abort();
   }, []);
 
-  const locale = language === "zh" ? "zh-CN" : "en-US";
-  const count = snapshot.count.toLocaleString(locale);
-  const displayCount = snapshot.count < 1000 ? count : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(snapshot.count);
-  const stars = snapshot.count === 1 ? "star" : "stars";
-  const label = language === "zh" ? `在 GitHub 上为 Koma 点 Star，${count} 个 Star` : `Star Koma on GitHub, ${count} ${stars}`;
-  const checked = new Date(snapshot.checkedAt).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
-  const title = language === "zh" ? `${count} 个 GitHub Star · 最近核对：${checked}` : `${count} GitHub ${stars} · Checked ${checked}`;
-  return <a className="github-star" href={REPOSITORY_URL} target="_blank" rel="noreferrer" aria-label={label} title={title}>
-    <span className="github-star-label"><GithubMark /><span>Star</span></span>
-    <svg className="repo-star" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="#f7c64d" stroke="#d79d1d" strokeWidth="1.6" strokeLinejoin="round"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1Z" /></svg>
-    <span className="github-star-count" aria-hidden="true">{displayCount}</span>
-  </a>;
+  return <RepositoryLink href={REPOSITORY_URL} {...describeStars(snapshot, language)} />;
 }

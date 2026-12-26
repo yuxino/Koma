@@ -1,9 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { copyFor } from "../../shared/public-copy.js";
+import { PublicHeader } from "./PublicHeader.js";
 import { WelcomeScreen } from "./WelcomeScreen.js";
 
 describe("public welcome content", () => {
+  it.each(["en", "zh"] as const)("offers the %s sections and guide in a native mobile menu", language => {
+    const html = renderToStaticMarkup(<PublicHeader language={language} />);
+    const menu = html.match(/<details class="koma-sections".*?<\/details>/)?.[0];
+    for (const id of ["steps", "use-cases", "faq"]) expect(menu).toContain(`href="#${id}"`);
+    expect(menu).toContain(`href="${language === "zh" ? "/zh/guide/" : "/guide/"}"`);
+  });
   it.each(["en", "zh"] as const)("renders crawlable %s product facts, FAQ, and the current repository", language => {
     const html = renderToStaticMarkup(<WelcomeScreen language={language} enabled unavailable={false} expired={false} error="" onRefresh={() => undefined} />);
     const copy = copyFor(language);

@@ -1,0 +1,127 @@
+/* One link and one hit area. Keep the mark visible even in the narrow header. */
+header a.repository-link[href] {
+  --repo-ink: #212320;
+  --repo-line: #e0e2db;
+  --repo-gap: 8px;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--repo-gap);
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--repo-line);
+  border-radius: 11px;
+  color: var(--repo-ink);
+  background: transparent;
+  font:
+    600 13px/1 "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme="dark"] header a.repository-link {
+  --repo-ink: #f2f3ef;
+  --repo-line: #424743;
+}
+header a.repository-link::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+header a.repository-link > svg {
+  display: block;
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+header a.repository-link .star-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: var(--repo-gap);
+  border-left: 1px solid var(--repo-line);
+}
+header a.repository-link .star-count svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  color: #ffc452;
+  stroke: #ae7109;
+  stroke-width: 1.25;
+}
+html[data-theme="dark"] header a.repository-link .star-count svg {
+  color: #ffcd66;
+  stroke: #ffda8a;
+}
+header a.repository-link[href]:focus-visible {
+  outline: 2px solid var(--repo-ink);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  header a.repository-link[href]:hover {
+    color: var(--repo-ink);
+    border-color: color-mix(in srgb, var(--repo-ink) 26%, var(--repo-line));
+    background: color-mix(in srgb, var(--repo-ink) 4%, transparent);
+    text-decoration: none;
+  }
+}
+header a.repository-link[href]:active {
+  background: color-mix(in srgb, var(--repo-ink) 9%, transparent);
+}
+@media (max-width: 840px) {
+  header a.repository-link[href] {
+    --repo-gap: 6px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 480px) {
+  header a.repository-link[href] {
+    --repo-gap: 5px;
+    padding-inline: 7px;
+  }
+  header a.repository-link > svg {
+    width: 18px;
+    height: 18px;
+  }
+  header a.repository-link .star-count {
+    gap: 3px;
+  }
+}
+@media (max-width: 365px) {
+  header a.repository-link[href] {
+    --repo-gap: 4px;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  header a.repository-link[href] {
+    transition:
+      background-color 160ms,
+      border-color 160ms,
+      transform 120ms;
+  }
+  header a.repository-link .star-count svg {
+    transition: transform 220ms cubic-bezier(0.2, 0.85, 0.25, 1.4);
+  }
+  header a.repository-link[href]:active {
+    transform: scale(0.97);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  header a.repository-link:hover .star-count svg {
+    transform: rotate(12deg) scale(1.12);
+  }
+}
+@media (forced-colors: active) {
+  header a.repository-link .star-count svg {
+    stroke: currentColor;
+  }
+}

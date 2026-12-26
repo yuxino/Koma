@@ -16,18 +16,18 @@
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
-.koma-masthead a, .koma-home a, .guide-actions a { color: inherit; text-decoration: none; }
+.koma-masthead a, .koma-home a, .koma-footer a, .guide-actions a { color: inherit; text-decoration: none; }
 .koma-masthead nav, .koma-tools, .koma-try, .koma-home .family-meta button {
   display: flex;
   align-items: center;
   gap: 24px;
 }
 .koma-masthead nav { color: var(--body-copy); }
-.koma-masthead :is(nav, .koma-tools) > a:not(.family-cta) { display:inline-flex; align-items:center; min-height:44px; }
+.koma-masthead nav > a:not(.family-cta) { display:inline-flex; align-items:center; min-height:44px; }
 .koma-tools { margin-left: auto; gap: 18px; }
-.koma-tools .github-star-label > span { display:none; }
-.koma-masthead :is(nav, .koma-tools) > a:not(.family-cta):hover,
+.koma-masthead nav > a:not(.family-cta):hover,
 .koma-home a:not(.family-primary):hover,
+.koma-footer a:hover,
 .koma-home .family-meta button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .koma-try { gap: 8px; min-height: 44px; }
 .koma-home .family-meta button {
@@ -194,9 +194,31 @@
   .koma-sample { padding: 0 4% 4%; }
   .koma-examples article { grid-template-columns: 1fr; }
 }
+.koma-sections { display: none; }
 @media (max-width: 840px) {
   .koma-steps, .koma-examples, .koma-questions { grid-template-columns: 1fr; gap: 24px; }
-  .koma-masthead nav { display: none; }
+  .koma-masthead .family-bar > nav { display: none; }
+  .koma-masthead .koma-sections { display: block; }
+  .koma-sections summary {
+    display: grid; place-items: center; width: 36px; height: 38px;
+    list-style: none; cursor: pointer; border-radius: 11px;
+  }
+  .koma-sections summary::-webkit-details-marker { display: none; }
+  .koma-sections[open] summary path:first-child,
+  .koma-sections:not([open]) summary path:last-child { display: none; }
+  .koma-sections[open] summary, .koma-sections summary:hover,
+  .koma-sections nav a:is(:hover, :focus-visible) { background: #8a918e20; }
+  .koma-sections nav {
+    position: fixed; top: calc(var(--head-height) - 4px); right: 5vw;
+    display: grid; gap: 2px; width: min(248px, 90vw);
+    max-height: calc(100dvh - var(--head-height) - 16px);
+    overflow: auto; overscroll-behavior: contain;
+    padding: 7px; border: 1px solid var(--hairline); border-radius: 17px;
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 14px 40px -10px #10181035;
+  }
+  .koma-sections nav a { padding: 0 13px; border-radius: 10px; font-size: 15px; }
+  .koma-masthead .koma-sections nav > a.koma-other-page { display: none; }
   .koma-steps li { padding-left: 38px; position: relative; }
   .koma-steps li::before { position: absolute; left: 0; top: 5px; }
   .koma-sample { border-radius: 20px; padding: 0 5% 5%; }
@@ -207,9 +229,11 @@
   .koma-footer .family-brand { flex: 1 0 100%; }
   .koma-sample > header { min-height: 44px; }
 }
+@media (max-width: 429px) {
+  .koma-masthead .family-cta { display: none; }
+  .koma-masthead .koma-sections nav > a.koma-other-page { display: inline-flex; font-weight: 650; }
+}
 @media (max-width: 375px) {
-  .koma-tools { gap: 8px; }
-  .koma-masthead .family-cta { padding-inline: 10px; }
   .koma-masthead .family-brand { font-size: 18px; gap: 5px; }
   .koma-home .family-hero .family-actions { gap: 8px 14px; }
   .koma-home .family-hero .family-primary { padding-inline: 12px; font-size:14px; }
@@ -270,13 +294,6 @@
 .koma-tools .language-picker summary { display:flex; align-items:center; justify-content:center; min-height:38px; gap:6px; list-style:none; cursor:pointer; color:var(--body-copy); }
 .koma-tools .language-picker summary::-webkit-details-marker { display:none; }
 .koma-tools .language-picker[open] summary svg:last-child { transform:rotate(180deg); }
-.app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) a.github-star {
-  display:inline-flex; gap:5px; align-items:center; min-height:38px; border:1px solid var(--hairline);
-  border-radius:11px; padding-inline:10px; background:transparent;
-}
-.app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) .github-star-count {
-  display:inline; font-size:13px; font-weight:550; color:inherit; padding:0; border:0;
-}
 .koma-footer .family-brand img { width:34px; height:34px; }
 .family-hero .koma-sample { padding:0 9% 3.5%; aspect-ratio:4/3; align-content:center; }
 .koma-sample > header { min-height:38px; }
@@ -285,16 +302,14 @@
 .koma-sample .sample-tools :is(button,.sample-search input) { min-height:38px; }
 @media(max-width:980px) {
   .koma-tools { gap:8px; }
-  .koma-tools summary span,.koma-tools summary svg:last-child { display:none; }
+  .koma-tools .language-picker summary span, .koma-tools .language-picker summary svg:last-child { display:none; }
   .koma-tools .language-picker summary { width:36px; }
 }
 @media(max-width:590px) {
-  .app-shell.companion-ui.workspace-ui :is(.koma-tools,.header-actions) a.github-star { padding-inline:7px; min-height:36px; gap:3px; }
   .koma-tools { gap:4px; }
   .koma-tools .language-picker summary { width:32px; }
 }
 @media(max-width:359px) {
-  .koma-masthead .family-brand { font-size:0; gap:0; }
   .koma-home .family-hero .koma-sample { padding-bottom:2%; }
 }
 @container (max-width:460px) {
@@ -323,7 +338,4 @@
   .koma-sample > header { min-height:36px; }
   .koma-sample .sample-lines button { min-height:33px; }
   .koma-sample .sample-lines { min-height:99px; }
-}
-@media(max-width:590px) {
-  .app-shell.companion-ui.workspace-ui .koma-tools .github-star-label { display:none; }
 }

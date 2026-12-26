@@ -5,8 +5,10 @@
     "src/client/styles/family.css": "dc8093d87fe59aaf8f13d968b5b4e8e8218c21e4586d95c390b087fc2ac1eeff",
     "public/appearance.js": "eaf1dbc57d99086a34063a973c644bd53f03f62b18b06c11f46e86a50506d2f2",
     "src/client/shared/appearance.css": "b2614e045fe124359e3b6d139e2110f643098d0cdbbfc9fd634c83b5c45b921a",
-    "src/client/shared/LocalePostcard.tsx": "835a2b3e8cd6cd6f78dbbdbc9b646f1fa40983e1af8068b38ffe6a07afcffea1",
-    "src/client/shared/postcard.css": "12c7ddba6b87b01b54e5fa19e15d2928d3c5bc2754681bc9e2dabc08da195999",
+    "src/client/shared/RepositoryLink.ts": "d8ac31d9300a60780f97ed05c203a0a679b3a67876344a01c36b3351d6ea9e55",
+    "src/client/shared/repository-link.css": "b02d26fa599d001a871531165815734214d01c2c0844303c4e1a1290dce4e9c1",
+    "src/client/shared/LocalePostcard.tsx": "91b177e7e43a02633595e2b80c310dd22658c37def4b202dfdabf381a58c93d3",
+    "src/client/shared/postcard.css": "a9d4c3fbcfdb4585e34bb77d321776a0399b3c9a4c76088ffd353201895a92bf",
     "index.html#first-paint": "918d97b8897588cb281222b657b34f93043affd7e02745cac3901962188c2b7a"
   }
 }

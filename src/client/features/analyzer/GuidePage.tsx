@@ -1,7 +1,8 @@
+import { PublicFooter } from "./PublicFooter.js";
 import { PublicHeader } from "./PublicHeader.js";
 import { Icon } from "../../shared/Icon.js";
 import { copyFor } from "../../shared/public-copy.js";
-import { publicPath, REPOSITORY_URL, type PublicLanguage } from "../../shared/public-site.js";
+import { publicPath, type PublicLanguage } from "../../shared/public-site.js";
 
 const stepIds = ["sign-in", "choose-source", "describe-result", "review-result", "find-and-export"] as const;
 type GuideFigure = "upload" | "result" | "library";
@@ -76,9 +77,9 @@ export default function GuidePage({ language }: { language: PublicLanguage }) {
             <h2>{copy.faqTitle}</h2>
             {copy.faq.map(item => <details key={item.question}><summary>{item.question}<Icon name="chevron-down" size={16}/></summary><p>{item.answer}</p></details>)}
           </section>
-          <p className="guide-source"><a href={home + "#sample"}>{zh ? "返回交互示例" : "Return to the interactive example"}</a><a href={`${REPOSITORY_URL}/blob/main/${zh ? "README.md" : "README.en.md"}`}>{copy.sourceLink}</a></p>
         </article>
       </div>
     </main>
+    <PublicFooter language={language} guide />
   </div>;
 }

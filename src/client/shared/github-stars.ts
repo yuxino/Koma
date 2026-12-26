@@ -9,6 +9,16 @@ export const GITHUB_STAR_SNAPSHOT: StarSnapshot = Object.freeze({
 
 const REQUEST_TIMEOUT_MS = 5_000;
 
+export function describeStars(snapshot: StarSnapshot, language: "zh" | "en") {
+  const locale = language === "zh" ? "zh-CN" : "en-US";
+  const count = snapshot.count.toLocaleString(locale);
+  const stars = snapshot.count === 1 ? "star" : "stars";
+  const label = language === "zh" ? `在 GitHub 上为 Koma 点 Star，${count} 个 Star` : `Star Koma on GitHub, ${count} ${stars}`;
+  const checked = new Date(snapshot.checkedAt).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+  const title = language === "zh" ? `${count} 个 GitHub Star · 最近核对：${checked}` : `${count} GitHub ${stars} · Checked ${checked}`;
+  return { count, label, title };
+}
+
 interface RefreshOptions {
   fetcher?: typeof fetch;
   now?: number;
@@ -39,7 +49,7 @@ export async function refreshGithubStars({ fetcher = globalThis.fetch, now, sign
       const data: unknown = await response.json();
       if (!data || typeof data !== "object") throw new Error("Invalid GitHub repository response");
       const { full_name, stargazers_count } = data as { full_name?: unknown; stargazers_count?: unknown };
-      if ((full_name !== undefined && full_name !== REPOSITORY)
+      if ((full_name !== undefined && (typeof full_name !== "string" || full_name.toLowerCase() !== REPOSITORY.toLowerCase()))
         || typeof stargazers_count !== "number" || !Number.isSafeInteger(stargazers_count) || stargazers_count < 0) {
         throw new Error("Invalid GitHub star count");
       }

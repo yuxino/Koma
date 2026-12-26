@@ -1,6 +1,7 @@
 /* Illustration and options are part of the same keyboard-accessible link menu. */
 html details[open] > div.locale-postcard.locale-postcard {
   position: fixed;
+  transform: none;
   inset: auto;
   inset-block-start: calc(var(--head-height, 66px) - 4px);
   inset-inline-end: max(5vw, calc((100vw - 1160px) / 2));
@@ -28,6 +29,17 @@ html details[open] > div.locale-postcard.locale-postcard {
 }
 html details[open] > div.locale-postcard.locale-postcard:has(> a:last-child:nth-child(3)) {
   width: min(320px, 90vw);
+}
+header details:has(> .locale-postcard) > summary {
+  border-radius: 10px;
+  -webkit-tap-highlight-color: transparent;
+}
+header details[open]:has(> .locale-postcard) > summary {
+  background-color: #8b93871f;
+}
+header details:has(> .locale-postcard) > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 html[data-theme="dark"] details[open] > div.locale-postcard.locale-postcard {
   background: #232623;
@@ -76,6 +88,10 @@ html details[open] .locale-postcard a[aria-current] svg {
   display: block;
 }
 .railway-window {
+  --gold: #edb35e;
+  --plaster: #ffeed2;
+  --jade: #498e89;
+  --lattice: #505f78;
   --far: #cccfdd;
   --near: #9bbbbc;
   --stone: #8a9eaf;
@@ -97,6 +113,43 @@ html details[open] .locale-postcard a[aria-current] svg {
   overflow: hidden;
   color: #fff;
 }
+/* A few skies along the line. All color changes stay behind the artwork. */
+.railway-window:is([data-scene="ar"], [data-scene="it"], [data-scene="es"], [data-scene="tr"]) {
+  background: linear-gradient(#ffdfc8, #fff3ce 58%, #ffc597);
+  --far: #e6b79c;
+  --near: #cb9676;
+}
+.railway-window:is([data-scene="tw"], [data-scene="vi"], [data-scene="pt"], [data-scene="id"]) {
+  background: linear-gradient(#bee7ed, #ffefc7 68%, #fdd2b3);
+  --far: #a1c8ca;
+  --near: #81b5b2;
+}
+.railway-window:is([data-scene="ja"], [data-scene="fr"], [data-scene="uk"], [data-scene="ko"]) {
+  background: linear-gradient(#dddefc, #ffe5df 56%, #ffc2a1);
+  --far: #cbbfd7;
+}
+.railway-window:is([data-scene="th"], [data-scene="pl"], [data-scene="ru"], [data-scene="nl"]) {
+  background: linear-gradient(#cce3ff, #ffe6c8 59%, #fab4a8);
+}
+.railway-window[data-scene="ar"] .sky-disc,
+.railway-window[data-scene="pt"] .sky-disc {
+  transform: translate(-11px, -6px);
+}
+.railway-window[data-scene="ja"] .sky-disc,
+.railway-window[data-scene="ko"] .sky-disc {
+  transform: translate(12px, -9px);
+}
+.railway-window .alternate {
+  display: none;
+}
+/* Static two-language guides preview the other stop without hydrating a React tree. */
+.locale-postcard:has(> a[lang]:not([aria-current]):is(:hover, :focus-visible))
+  .station:has(+ .alternate) {
+  display: none;
+}
+.locale-postcard:has(> a[lang]:not([aria-current]):is(:hover, :focus-visible)) .alternate {
+  display: inline;
+}
 .railway-window svg {
   display: block;
   width: 100%;
@@ -113,17 +166,35 @@ html details[open] .locale-postcard a[aria-current] svg {
   transform: translateX(32px);
 }
 html[data-theme="dark"] .railway-window {
+  --gold: #e39f52;
+  --plaster: #aca5c4;
+  --jade: #439992;
+  --lattice: #efb16d;
   --far: #66638b;
   --near: #444464;
   --trees: #2e3451;
   --brick: #ae6769;
   --windows: #ffd574;
-  --stone: #484d71;
+  --stone: #686a9e;
   --roof: #292d4a;
   --water: #555b8c;
   --glint: #ffd883;
   --bridge: #23273d;
   background: linear-gradient(#161d42, #595186 60%, #eb9683);
+}
+html[data-theme="dark"]
+  .railway-window:is([data-scene="ar"], [data-scene="it"], [data-scene="es"], [data-scene="tr"]) {
+  background: linear-gradient(#282346, #7a507d 58%, #ff9976);
+  --far: #825879;
+  --near: #564164;
+}
+html[data-theme="dark"]
+  .railway-window:is([data-scene="vi"], [data-scene="pt"], [data-scene="tw"], [data-scene="id"]) {
+  background: linear-gradient(#112943, #407585 60%, #cea6a6);
+  --trees: #325064;
+  --near: #263c58;
+  --far: #699598;
+  --water: #41748b;
 }
 html[data-theme="dark"] .railway-window .sky-disc {
   fill: #ffedb5;
@@ -144,10 +215,10 @@ html[data-theme="dark"] .railway-window .mist {
     animation: open-menu 0.22s cubic-bezier(0.18, 0.72, 0.2, 1);
   }
   details[open] .railcar {
-    animation: coast-train 13s linear infinite;
+    animation: coast-train 13s linear -3.65s infinite;
   }
   details[open] .station {
-    animation: arrive 0.32s ease-out both;
+    animation: arrive 0.24s ease-out both;
   }
   details[open] .mist {
     animation: clouds 15s ease-in-out alternate infinite;
@@ -161,8 +232,8 @@ html[data-theme="dark"] .railway-window .mist {
 }
 @keyframes arrive {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.6;
+    transform: translateY(5px);
   }
 }
 @keyframes coast-train {

@@ -10,8 +10,6 @@
 .app-shell.companion-ui.workspace-ui .workspace-nav button { padding: 0; min-height: 44px; border: 0; border-radius: 0; background: none; font-size: 14px; color: var(--ink-2); }
 .app-shell.companion-ui.workspace-ui .workspace-nav button.selected { color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
 .app-shell.companion-ui.workspace-ui .header-button { border: 0; border-radius: 6px; background: none; min-width: 44px; width: auto; min-height: 44px; padding: 0 8px; font-size: 13px; }
-.app-shell.companion-ui.workspace-ui .github-star { gap: 7px; min-height: 36px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; }
-.app-shell.companion-ui.workspace-ui .github-star-count { min-width: 0; height: auto; padding: 0 0 0 6px; border-left: 1px solid var(--line); border-radius: 0; color: var(--ink-2); background: none; font-size: 12px; font-weight: 400; }
 .app-shell.companion-ui.workspace-ui :is(.primary-button, .secondary-button, .starter-templates button) { border-radius: 6px; }
 .app-shell.companion-ui.workspace-ui .primary-button { min-height: 44px; padding: 0 18px; font-size: 14px; }
 .app-shell.companion-ui.workspace-ui .account-menu { position: relative; }
@@ -109,7 +107,6 @@
   .app-shell.companion-ui.workspace-ui .workspace-nav { margin: 0; gap: 24px; }
   .app-shell.companion-ui.workspace-ui .header-actions { gap: 8px; }
   .app-shell.companion-ui.workspace-ui .brand-lockup strong { font-size: 19px; }
-  .app-shell.companion-ui.workspace-ui .github-star-label > span { display: none; }
   .app-shell.companion-ui.workspace-ui :is(.landing-layout.workspace-compose, .workspace-library, .progress-layout) { width: calc(100% - 32px); padding-top: 28px; }
   .app-shell.companion-ui.workspace-ui .compose-aside { min-height: 0; padding: 0; margin-bottom: 22px; }
   .app-shell.companion-ui.workspace-ui .compose-aside h1, .app-shell.companion-ui.workspace-ui .library-heading h1 { font-size: 25px; }
@@ -330,8 +327,6 @@
   .workspace-nav { align-self: stretch; margin: 0; gap: clamp(14px, 2vw, 26px); }
   .workspace-nav button { font-weight: 500; white-space: nowrap; }
   .workspace-nav button.selected { font-weight: 650; }
-  .site-header .github-star { min-height: 44px; }
-  .github-star-label > span { display: none; }
   .header-actions { gap: clamp(4px, 1vw, 14px); }
   .language-button {
     gap: 6px;
@@ -619,7 +614,6 @@
   }
 }
 @media (max-width: 374px) {
-  .app-shell.companion-ui.workspace-ui .site-header .header-actions :is(.github-star-count, .repo-star) { display: none; }
   .app-shell.companion-ui.workspace-ui .site-header .header-actions { gap: 1px; }
   .app-shell.companion-ui.workspace-ui .site-header .language-button { padding-inline: 2px; }
   .app-shell.companion-ui.workspace-ui .main-shell .result-layout {

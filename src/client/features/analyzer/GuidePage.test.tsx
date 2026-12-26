@@ -1,10 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { copyFor } from "../../shared/public-copy.js";
 import GuidePage from "./GuidePage.js";
 
 describe("public guide", () => {
   it.each(["en", "zh"] as const)("has a self-contained navigable %s workflow and local, dimensioned screenshots", language => {
     const html = renderToStaticMarkup(<GuidePage language={language} />);
+    const menu = html.match(/<details class="koma-sections".*?<\/details>/)?.[0];
+    expect(menu).toContain('href="#sign-in"');
+    expect(menu).toContain('href="#faq"');
+    expect(menu).toContain(`href="${language === "zh" ? "/zh/" : "/"}"`);
+    expect(html).toContain(`href="${language === "zh" ? "/guide/" : "/zh/guide/"}"`);
+    const footer = html.split('<footer class="koma-footer">')[1];
+    expect(footer).toContain(copyFor(language).privacyLink);
+    expect(footer).toContain(copyFor(language).sourceLink);
+    expect(footer).toContain(`href="${language === "zh" ? "/zh/" : "/"}#sample"`);
     for (const id of ["sign-in", "choose-source", "describe-result", "review-result", "find-and-export", "use-cases", "limits", "faq"]) {
       expect(html).toContain(`href="#${id}"`);
       expect(html).toContain(`id="${id}"`);
