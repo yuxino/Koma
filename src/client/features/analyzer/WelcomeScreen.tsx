@@ -38,6 +38,8 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
             onClick={event => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !example.current) return;
               event.preventDefault();
+              // Keep the same sample selected when following a language link.
+              if (window.location.pathname === publicPath(language)) window.history.replaceState(window.history.state, "", "#sample");
               example.current.trySearch();
             }}>
             <Icon name="search" size={18} />{copy.sampleCta}

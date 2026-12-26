@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { CaptionCopy } from "./CaptionCopy.js";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { SamplePlayer, type SamplePlayback } from "./SamplePlayer.js";
 import { Icon } from "../../shared/Icon.js";
@@ -42,6 +44,7 @@ export function sampleSrt(language: Language): string {
 export function PublicSample({ language, ref }: { language: Language; ref?: Ref<{ trySearch: () => void }> }) {
   const copy = sampleCopy[language];
   const sample = useRef<HTMLElement>(null);
+  const [editIndex, setEditIndex] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [interactive, setInteractive] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -88,7 +91,13 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
-  return <section id="sample" ref={sample} className="koma-sample" aria-labelledby="welcome-sample-title" data-sample-ready={interactive ? "true" : "false"}>
+  function editSample() {
+    const line = matches.find(item => item.seconds === active) ?? matches[0];
+    if (!line) return;
+    seek(line.seconds);
+    setEditIndex(sampleLines.indexOf(line));
+  }
+  return <><section id="sample" ref={sample} className="koma-sample" aria-labelledby="welcome-sample-title" data-sample-ready={interactive ? "true" : "false"}>
     <header>
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>
@@ -120,5 +129,13 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       </button>)}
       {matches.length === 0 && <p role="status">{copy.noMatches}</p>}
     </div>
-  </section>;
+    <div className="sample-copy">
+      <span>{language === "zh" ? "手写字幕 · 无需登录" : "Scripted captions · No login"}</span>
+      <button type="button" disabled={!interactive || !matches.length} aria-haspopup="dialog" onClick={editSample}>{language === "zh" ? "修订副本" : "Edit a copy"}</button>
+    </div>
+  </section>
+    {editIndex !== null && createPortal(<CaptionCopy key={language} language={language} jobId={`coast-${language}`} start={editIndex}
+      cues={sampleLines.map(line => ({ startMs: line.seconds * 1000, endMs: line.end * 1000, text: line[language] }))}
+      close={() => setEditIndex(null)} />, sample.current?.closest(".app-shell") ?? document.body)}
+  </>;
 }

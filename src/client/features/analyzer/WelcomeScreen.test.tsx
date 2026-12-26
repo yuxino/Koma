@@ -15,6 +15,7 @@ describe("public welcome content", () => {
     const html = renderToStaticMarkup(<WelcomeScreen language={language} enabled unavailable={false} expired={false} error="" onRefresh={() => undefined} />);
     const copy = copyFor(language);
     expect(html).toContain(copy.h1);
+    expect(html).toContain(language === "zh" ? "手写字幕" : "Scripted captions");
     expect(html).toContain(`href="/api/auth/github?returnTo=${language === "zh" ? "%2Fzh%2F" : "%2F"}"`);
     expect(html).toContain(copy.privacyLink);
     expect(html).toContain(copy.faq[0].question);

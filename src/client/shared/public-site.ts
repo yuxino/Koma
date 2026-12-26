@@ -5,7 +5,7 @@ export type PublicPage = "home" | "guide";
 export const PUBLIC_ORIGIN = "https://koma.yuxino.cn";
 export const REPOSITORY = "yuxino/Koma";
 export const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
-export const CONTENT_UPDATED = "2026-12-24";
+export const CONTENT_UPDATED = "2026-12-26";
 export const OG_IMAGE = {
   en: { path: "/koma-og.png", width: 1200, height: 630, alt: "Koma — AI video summaries, transcription, and key frames" },
   zh: { path: "/koma-og-zh.png", width: 1200, height: 630, alt: "Koma — AI 视频总结、字幕提取与关键帧分析" }
@@ -44,12 +44,12 @@ export function isApplicationPath(pathname: string): boolean {
 
 const descriptions = {
   home: {
-    en: "Koma is a self-hosted AI video analysis website. Upload a video or a direct MP4 URL, find moments across recent analyses, revisit the source, and export summaries, SRT subtitles, or JSON.",
-    zh: "Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，搜索近期分析中的字幕、章节和画面描述，定位原片并导出摘要、SRT 字幕与 JSON。"
+    en: "Koma is a self-hosted AI video analysis website. Upload a local video or use a direct MP4 URL. Check summaries against key frames, search captions by keyword and export SRT or VTT.",
+    zh: "Koma 是可自行部署的 AI 视频分析网站。上传本地视频或粘贴 MP4 直链，结合关键帧和字幕总结视频。搜索字幕跳回原片，修订副本并导出 SRT 或 VTT。"
   },
   guide: {
-    en: "How to use Koma: sign in with GitHub, upload a video or paste a direct MP4 URL, describe the result, then search subtitles, jump back to the source, and export Markdown, SRT, or JSON.",
-    zh: "如何使用 Koma：通过 GitHub 登录，上传视频或粘贴 MP4 直链，说明需要的结果，然后搜索字幕、回到原片，并导出 Markdown、SRT 或 JSON。"
+    en: "Try caption search and SRT editing without an account. Learn to upload an MP4, verify a video summary against key frames and configure a self-hosted Koma site.",
+    zh: "免登录试搜字幕、跳转原片和修订 SRT。了解如何上传本地 MP4、用关键帧核对视频摘要，以及自托管时需要配置哪些模型服务。"
   }
 } as const;
 
@@ -84,8 +84,8 @@ export function pageMetadata(language: PublicLanguage, indexable = true, page: P
       description: descriptions.home[language],
       inLanguage: ["en", "zh-CN"],
       featureList: language === "zh"
-        ? ["视频摘要与章节", "可搜索字幕", "近期账号视频关键词搜索", "关键帧", "回看原片", "自定义字段提取", "导出 Markdown、SRT、JSON、CSV 与 TXT", "自行部署"]
-        : ["Video summaries and chapters", "Searchable subtitles", "Keyword search across recent account videos", "Key frames", "Jump back to the source video", "Custom field extraction", "Markdown, SRT, JSON, CSV, and TXT export", "Self-hosting"],
+        ? ["视频摘要与章节", "可搜索字幕", "近期账号视频关键词搜索", "关键帧", "回看原片", "自定义字段提取", "导出 Markdown、SRT、VTT、JSON、CSV 与 TXT", "自行部署"]
+        : ["Video summaries and chapters", "Searchable subtitles", "Keyword search across recent account videos", "Key frames", "Jump back to the source video", "Custom field extraction", "Markdown, SRT, VTT, JSON, CSV, and TXT export", "Self-hosting"],
       softwareHelp: { "@type": "CreativeWork", url: guideUrl },
       codeRepository: REPOSITORY_URL,
       sameAs: REPOSITORY_URL,
@@ -174,7 +174,7 @@ export function sitemapXml(): string {
 export function llmsTxt(): string {
   return `# Koma
 
-> Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, key frames, and structured data. Jump from a result back to the source, or export Markdown, SRT, JSON, CSV, and TXT.
+> Koma is a self-hosted AI video analysis website. Upload a video or paste a direct MP4 URL to get summaries, searchable subtitles, chapters, key frames, and structured data. Jump from a result back to the source, or export Markdown, SRT, VTT, JSON, CSV, and TXT.
 
 Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直链，即可获得摘要、可搜索字幕、章节、关键帧和结构化数据。
 
@@ -187,13 +187,14 @@ Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直
 
 ## Facts
 
+- Try the silent, scripted sample without signing in: ${PUBLIC_ORIGIN}/#sample (English), ${PUBLIC_ORIGIN}/zh/#sample (中文). Search, seek and edit a local copy without model calls.
 - Web analysis requires GitHub sign-in and reads public profile information only.
 - Inputs: local video upload, or a directly downloadable HTTP(S) MP4 URL, including signed URLs.
 - Not supported: platform pages, share links, and login- or subscription-protected videos.
 - Default limits: 500 MB and 15 minutes, unless the site configures otherwise.
 - Results: summaries, chapters, tags, subtitles, key-frame descriptions, and optional custom fields.
 - Signed-in users can search those existing descriptions and original subtitles across their latest 200 completed videos without a new provider request.
-- Self-hosting needs Node.js 22.13+, GitHub sign-in, and speech and vision providers.
+- Self-hosting the web app needs Node.js 22.13+ and GitHub sign-in. Real analysis needs configured speech and vision services or user keys (BYOK). External providers may charge and receive audio, key frames or captions.
 - Source: ${REPOSITORY_URL}
 
 ## Optional
@@ -226,7 +227,7 @@ ${en.description}
 
 ${zh.description}
 
-Koma generates summaries, chapters, tags, subtitles, and key-frame descriptions. Users can search subtitles within a video or search keywords across original subtitles, chapters, key-frame descriptions and tags in their latest 200 completed account videos. Matching timestamps jump back to the source video. This keyword search does not make a provider request. Users may define custom extraction fields and export Markdown, SRT, JSON, CSV, or TXT.
+Koma generates summaries, chapters, tags, subtitles, and key-frame descriptions. Users can search subtitles within a video or search keywords across original subtitles, chapters, key-frame descriptions and tags in their latest 200 completed account videos. Matching timestamps jump back to the source video. This keyword search does not make a provider request. Users may define custom extraction fields and export Markdown, SRT, VTT, JSON, CSV, or TXT.
 
 ## How to use the website
 
@@ -244,7 +245,7 @@ ${zh.limitsText}
 
 ${zh.privacyText}
 
-A user's own API key stays in the browser and is not stored on the server or written to logs. The local CLI can run without GitHub sign-in.
+The browser sends the user's own API key (BYOK) with requests that need it. The server does not persist or log it. Self-hosted sites may still send data to external providers, which may charge for analysis. The local CLI can run without GitHub sign-in.
 
 ## FAQ
 

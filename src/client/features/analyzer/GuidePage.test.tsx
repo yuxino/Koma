@@ -28,5 +28,9 @@ describe("public guide", () => {
     expect(html).toContain('decoding="async"');
     expect(html).toContain(`href="${language === "zh" ? "/zh/" : "/"}#sample"`);
     expect(html).toContain(language === "zh" ? "本地测试截图" : "local test results");
+    expect(html).toContain("BYOK");
+    expect(html).toContain("500 MB");
+    expect(html).toContain(language === "zh" ? "修订副本" : "Edit a copy");
+    expect(html).toContain(language === "zh" ? "CONFIGURATION.zh-CN.md" : "CONFIGURATION.md");
   });
 });
