@@ -613,8 +613,9 @@
     .capture-foot span { justify-content: center; text-align: center; }
   }
 }
-/* On narrow signed-in screens the repository link must not cover the brand.
-   Its accessible label still carries the star count; public and wider headers keep it visible. */
+/* A plain, labelled GitHub link on private pages. Only its wordmark is optional. */
+.site-header .header-actions a.repository-link[href] { min-height: 44px; min-width: 44px; }
+.site-header .header-actions button.theme-toggle { width: 44px; height: 44px; }
 @media (min-width: 390px) and (max-width: 410px) {
   .app-shell.companion-ui.workspace-ui .site-header .header-actions { gap: 1px; }
 }
@@ -622,13 +623,13 @@
   .app-shell.companion-ui.workspace-ui .site-header:has(.workspace-nav) {
     .brand-lockup { gap: 5px; }
     .brand-lockup > .companion-portrait { width: 30px; height: 30px; }
-    a.repository-link[href] { width: 44px; min-height: 44px; padding: 0; }
-    a.repository-link .star-count { display: none; }
+    .repository-name { display: none; }
   }
 }
 @media (max-width: 374px) {
   .app-shell.companion-ui.workspace-ui .site-header .header-actions { gap: 1px; }
   .app-shell.companion-ui.workspace-ui .site-header .language-button { padding-inline: 2px; }
+  .app-shell.companion-ui.workspace-ui .site-header .language-button::before { content: none; }
   .app-shell.companion-ui.workspace-ui .main-shell .result-layout {
     .result-view-switch button { font-size: 12px; }
     .subtitle-toolbar { grid-template-columns: minmax(0, 1fr); }

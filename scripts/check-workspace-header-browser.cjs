@@ -7,8 +7,8 @@ const jobId="a".repeat(32);
 const mime={".html":"text/html",".js":"application/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".mp4":"video/mp4"};
 function serve(req,res){const pathname=new URL(req.url,"http://localhost").pathname,file=path.resolve(dist,"."+pathname);if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}res.setHeader("Content-Type",mime[path.extname(file)]||"application/octet-stream");fs.createReadStream(file).pipe(res)}
 (async()=>{const server=http.createServer(serve);await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
-const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});try{for(const width of [320,360,375,390,640,1440])for(const lang of ["zh","en"])for(const mode of(width===1440?["light"]:["light","dark"])){const context=await b.newContext({viewport:{width,height:width===320?640:width===390?844:900},locale:lang==="zh"?"zh-CN":"en-US",colorScheme:mode});const p=await context.newPage();const errors=[];
-await p.route("**/*",async r=>{const u=r.request().url();if(u==="https://api.github.com/repos/yuxino/Koma" && mode==="light")return r.fulfill({json:{full_name:"Yuxino/Koma",stargazers_count:1262}});if(u.startsWith("blob:"))return r.continue();if(!u.startsWith(origin+"/"))return r.abort();const q=new URL(u).pathname;
+const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});try{for(const width of [320,360,375,390,640,1440])for(const lang of ["zh","en"])for(const mode of(width===1440?["light"]:["light","dark"])){const context=await b.newContext({viewport:{width,height:width===320?640:width===390?844:900},locale:lang==="zh"?"zh-CN":"en-US",colorScheme:mode});const p=await context.newPage();const errors=[],external=[];
+await p.route("**/*",async r=>{const u=r.request().url();if(/^https:\/\/(api\.github\.com|img\.shields\.io)\//.test(u))external.push(new URL(u).origin);if(u.startsWith("blob:"))return r.continue();if(!u.startsWith(origin+"/"))return r.abort();const q=new URL(u).pathname;
 if(q.startsWith("/jobs/"))return r.fulfill({path:path.join(dist,"app.html"),contentType:"text/html"});
 if(q==="/api/auth/session")return r.fulfill({json:{enabled:true,authenticated:true,user:{id:"1",login:"fixture"},legacyJobCount:0}});
 if(q.startsWith("/api/my/jobs"))return r.fulfill({json:{jobs:[]}});
@@ -26,22 +26,18 @@ const report=await p.evaluate(()=>{const box=e=>{const r=e.getBoundingClientRect
   assert(r[".result-heading"].y>=r[".site-header"].bottom, "first content covered by header");
   assert(report.hit.every(x=>x.hit), "header hit target blocked");
   const repo=p.locator(".site-header a.repository-link");
-  if (mode === "light") {
-    await repo.getByText("1,262").waitFor({state:"attached"});
-    assert.match(await repo.getAttribute("aria-label"), /Star.*1,262|1,262.*star/i);
-  } else {
-    assert.equal(await repo.locator("[data-star-count]").textContent(), "—");
-    assert.match(await repo.getAttribute("aria-label"), /GitHub/);
-  }
-  assert.equal(await repo.locator(".star-count").isVisible(),width>=390);
-  if(width<390){const rect=await repo.boundingBox();assert(rect.width>=44&&rect.height>=44);}
+  assert.equal(await repo.locator("[data-star-count]").count(), 0);
+  assert.equal(await repo.getAttribute("href"), "https://github.com/yuxino/Koma");
+  assert.match(await repo.getAttribute("aria-label"), /GitHub/);
+  const rect=await repo.boundingBox();assert(rect.width>=44&&rect.height>=44);
+  assert.deepEqual(external, []);
 }
 if(shots)await p.screenshot({path:path.join(shots,`private-${lang}-${width}-${mode}.png`)});
 await p.locator(".account-trigger").click();assert(await p.locator(".account-panel").isVisible());await p.keyboard.press("Escape");await p.locator(".account-panel").waitFor({state:"detached"});
 {
  await p.locator(".workspace-nav button").nth(1).press("Enter");await p.locator(".workspace-library").waitFor();
  await p.locator(".workspace-nav button").nth(0).press("Enter");await p.locator(".workspace-compose").waitFor();
- assert.deepEqual(errors,[]);
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 }
 console.log(JSON.stringify({width,lang,mode,...report,errors,accountOpened:true}));await context.close();
 }}finally{await b.close();server.close()}})().catch(e=>{console.error(e);process.exit(1)});

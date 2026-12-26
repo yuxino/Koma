@@ -1,3 +1,5 @@
+import { confirmPublicLanguage, rememberPublicLanguage } from "./public-locale.js";
+
 // Shared by the React home page and the static guide. Keep native links and
 // <details> usable even when the enhancement is not loaded.
 export function bindPublicNavigation(header: HTMLElement) {
@@ -34,11 +36,15 @@ export function bindPublicNavigation(header: HTMLElement) {
     menu.open = false;
   }
 
+  doc.dispatchEvent(new Event("koma:navigation-ready"));
+  doc.addEventListener("click", rememberPublicLanguage);
+  confirmPublicLanguage(header);
   doc.addEventListener("pointerdown", dismissOutside);
   doc.addEventListener("focusin", dismissOutside);
   doc.addEventListener("keydown", escape);
   header.addEventListener("click", follow);
   return () => {
+    doc.removeEventListener("click", rememberPublicLanguage);
     doc.removeEventListener("pointerdown", dismissOutside);
     doc.removeEventListener("focusin", dismissOutside);
     doc.removeEventListener("keydown", escape);

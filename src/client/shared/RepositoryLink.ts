@@ -1,4 +1,4 @@
-import { createElement as h } from "react";
+import { createElement as h, useSyncExternalStore } from "react";
 
 // Force renders the same control in its static Vite template. No hydration,
 // font download or request to an image service is needed for either icon.
@@ -9,13 +9,16 @@ const star =
 
 interface Props {
   href: string;
-  count: string;
+  /** Omit when a count is unavailable. The repository link still works. */
+  count?: string | null;
   label: string;
   title: string;
   eventName?: string;
+  /** Only the shared live binding opts in to the fixed-size count slot. */
+  state?: string;
 }
 
-export function RepositoryLink({ href, count, label, title, eventName }: Props) {
+export function RepositoryLink({ href, count, label, title, eventName, state }: Props) {
   return h(
     "a",
     {
@@ -26,6 +29,7 @@ export function RepositoryLink({ href, count, label, title, eventName }: Props) 
       "aria-label": label,
       title,
       "data-meow-event": eventName,
+      "data-product-stars": state,
       dir: "ltr",
     },
     h(
@@ -33,15 +37,47 @@ export function RepositoryLink({ href, count, label, title, eventName }: Props) 
       { "aria-hidden": true, width: 19, height: 19, viewBox: "0 0 24 24", fill: "currentColor" },
       h("path", { d: mark }),
     ),
-    h(
-      "span",
-      { className: "star-count", "aria-hidden": true },
-      h(
-        "svg",
-        { width: 14, height: 14, viewBox: "0 0 24 24", fill: "currentColor" },
-        h("path", { d: star }),
-      ),
-      h("span", { "data-star-count": "" }, count),
-    ),
+    count
+      ? h(
+          "span",
+          { className: state ? "repository-total" : "star-count", "aria-hidden": true },
+          h(
+            "svg",
+            { width: 14, height: 14, viewBox: "0 0 24 24", fill: "currentColor" },
+            h("path", { d: star }),
+          ),
+          h("span", { "data-star-count": "" }, count),
+        )
+      : h("span", { className: "repository-name", "aria-hidden": true }, "GitHub"),
   );
+}
+
+
+// The data module is optional in sites still using the legacy, pure component.
+// Keep this file portable across consumers whose existing data module has a different path.
+type Snapshot = { count: number | string; checkedAt: string; stale: boolean } | null;
+interface LiveProps {
+  source: {
+    href: string;
+    subscribe: (notify: () => void) => () => void;
+    getSnapshot: () => Snapshot;
+    getServerSnapshot: () => Snapshot;
+    describe: (value: Snapshot, language: string, label: string) => { text: string; title: string; state: string };
+  };
+  language: string;
+  label: string;
+  eventName?: string;
+}
+
+export function RepositoryStarLink({ source, language, label, eventName }: LiveProps) {
+  const observation = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getServerSnapshot);
+  const view = source.describe(observation, language, label);
+  return h(RepositoryLink, {
+    href: source.href,
+    count: view.text,
+    title: view.title,
+    label: view.title,
+    state: view.state,
+    eventName,
+  });
 }

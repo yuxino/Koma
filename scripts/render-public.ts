@@ -32,6 +32,17 @@ const privateHead = `<script>
 })();
 </script>`;
 
+// Keep early native language taps on public pages without delaying the first paint
+// for another script request. The app also binds this handler if inline JS is disabled.
+const localeBuild = await build({
+  configFile: false, publicDir: false, logLevel: "error",
+  build: { write: false, rollupOptions: {
+    input: "src/client/features/analyzer/early-locale.ts", output: { format: "iife" }
+  } }
+});
+const localeScript = "output" in localeBuild && localeBuild.output.find(asset => asset.type === "chunk" && asset.isEntry);
+if (!localeScript) throw new Error("Public pages need the early language handler.");
+
 // Isolate the tiny guide entry from the application, its session and its React runtime.
 const guideBuild = await build({
   configFile: false, publicDir: false, logLevel: "error",
@@ -66,7 +77,7 @@ try {
     if (!markup.includes(entry.marker)) throw new Error(`Public product content was not rendered for ${entry.file}.`);
     const stylesheetLinks = [...styles].filter(css => !base.includes(`/${css}`)).map(css => `<link rel="stylesheet" href="/${css}" />`).join("\n");
     let html = base.replace('<html lang="en">', `<html lang="${entry.language === "zh" ? "zh-CN" : "en"}">`)
-      .replace("</head>", `${pageMetadata(entry.language, true, entry.page)}\n${stylesheetLinks}\n</head>`)
+      .replace("</head>", `${pageMetadata(entry.language, true, entry.page)}\n${stylesheetLinks}\n<script>${localeScript.code}</script>\n</head>`)
       .replace('<div id="root"></div>', `<div id="root"${entry.page === "home" ? ' data-prerendered="true"' : ""}>${markup}</div>`);
     if (entry.page === "guide") {
       html = html.replace(/<script type="module"[^>]*><\/script>/, `<script type="module" src="/${guideScript.fileName}"></script>`);
