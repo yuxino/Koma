@@ -63,9 +63,22 @@ export function downloadText(text: string, filename: string, mimeType: string): 
   window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function transcriptMatches(lines: readonly (ExportTranscriptLine & { originalText?: string })[], query: string): number[] {
-  const normalized = query.trim().toLocaleLowerCase();
-  return normalized ? lines.flatMap((line, index) => `${line.text} ${line.originalText || ""}`.toLocaleLowerCase().includes(normalized) ? [index] : []) : [];
+type SearchableCue = ExportTranscriptLine & { originalText?: string };
+
+function cueMatch(line: SearchableCue, term: string) {
+  if (line.text.toLocaleLowerCase().includes(term)) return "display";
+  if (line.originalText && line.originalText !== line.text && line.originalText.toLocaleLowerCase().includes(term)) return "original";
+  return null;
+}
+
+export function transcriptMatches(lines: readonly SearchableCue[], query: string): number[] {
+  const term = query.trim().toLocaleLowerCase();
+  return term ? lines.flatMap((line, index) => cueMatch(line, term) ? [index] : []) : [];
+}
+
+export function showTranscriptOriginal(line: SearchableCue, query: string, bilingual: boolean): boolean {
+  if (!line.originalText || line.originalText === line.text) return false;
+  return bilingual || cueMatch(line, query.trim().toLocaleLowerCase()) === "original";
 }
 
 /** Private replay links may carry a finite millisecond position, never transcript text. */
