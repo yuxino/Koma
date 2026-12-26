@@ -1,8 +1,9 @@
 <div align="center">
-  <img src="public/koma-family-logo-256.webp" width="112" alt="Koma">
+  <img src="docs/brand/product-icon.png" width="96" height="96" alt="Koma">
   <h1>Koma</h1>
   <p>Summarize videos, search subtitles, and jump back to the source.</p>
-  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://koma.yuxino.cn/">Try online</a> · <a href="https://github.com/yuxino/Koma/issues">Report an issue</a></p>
+  <p><a href="https://koma.yuxino.cn/">Try online</a> · <a href="#quick-start">Self-host</a> · <a href="https://github.com/yuxino/Koma/issues">Report an issue</a></p>
+  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 Koma is a self-hosted AI video analysis tool. Upload a video or paste a direct MP4 URL to find the key moments and turn the results into notes or spreadsheets.
