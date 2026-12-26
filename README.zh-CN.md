@@ -1,8 +1,9 @@
 <div align="center">
-  <img src="public/koma-family-logo-256.webp" width="112" alt="Koma">
+  <img src="docs/brand/product-icon.png" width="96" height="96" alt="Koma">
   <h1><a name="koma"></a>Koma</h1>
   <p>整理视频摘要，搜索字幕，回看原片。</p>
-  <p><a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://koma.yuxino.cn/zh/">在线体验</a> · <a href="https://github.com/yuxino/Koma/issues">问题反馈</a></p>
+  <p><a href="https://koma.yuxino.cn/zh/">在线体验</a> · <a href="#快速开始">自行部署</a> · <a href="https://github.com/yuxino/Koma/issues">问题反馈</a></p>
+  <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
 </div>
 
 Koma 是可自行部署的 AI 视频分析工具。上传视频或粘贴 MP4 直链，快速找到视频重点，并把结果整理成笔记或表格。
