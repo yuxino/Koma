@@ -11,6 +11,10 @@ export const OG_IMAGE = {
   zh: { path: "/koma-og-zh.png", width: 1200, height: 630, alt: "Koma — AI 视频总结、字幕提取与关键帧分析" }
 } as const;
 
+export function readmeUrl(language: PublicLanguage): string {
+  return REPOSITORY_URL + "/blob/main/" + (language === "zh" ? "README.zh-CN.md" : "README.md");
+}
+
 export function publicPath(language: PublicLanguage, page: PublicPage = "home"): string {
   if (page === "guide") return language === "zh" ? "/zh/guide/" : "/guide/";
   return language === "zh" ? "/zh/" : "/";
@@ -200,8 +204,8 @@ Koma 是可自行部署的 AI 视频分析网站。上传视频或粘贴 MP4 直
 ## Optional
 
 - [Full notes for language models](${PUBLIC_ORIGIN}/llms-full.txt)
-- [English README](${REPOSITORY_URL}/blob/main/README.en.md)
-- [中文 README](${REPOSITORY_URL}/blob/main/README.md)
+- [English README](${readmeUrl("en")})
+- [中文 README](${readmeUrl("zh")})
 `;
 }
 

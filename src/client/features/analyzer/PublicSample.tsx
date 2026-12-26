@@ -45,7 +45,10 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
   const copy = sampleCopy[language];
   const sample = useRef<HTMLElement>(null);
   const [editIndex, setEditIndex] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
+  // A null selection follows the localized example. Keep typed searches in their original language.
+  const [search, setSearch] = useState<{ language: Language; text: string } | null>({ language, text: "" });
+  const query = search === null ? copy.keyword : search.language === language ? search.text : "";
+  const setQuery = (text: string) => setSearch({ language, text });
   const [interactive, setInteractive] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   // An incoming guide link should run the same search as the homepage button.
@@ -70,7 +73,7 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     player.current?.pauseAt(seconds);
   }
   function trySearch() {
-    setQuery(copy.keyword);
+    setSearch(null);
     const match = matchingSampleLines(language, copy.keyword)[0];
     if (match) seek(match.seconds);
     requestAnimationFrame(() => {

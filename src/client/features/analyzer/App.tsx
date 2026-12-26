@@ -591,7 +591,12 @@ function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
 }
 
 function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
-  const [language, setLanguage] = useState<Language>(() => initialLanguage ?? (typeof window === "undefined" ? "en" : preferredLanguage(window.location.pathname, window.localStorage.getItem("koma-language"), window.navigator.language)));
+  const [language, setLanguage] = useState<Language>(() => {
+    if (initialLanguage) return initialLanguage;
+    if (typeof window === "undefined") return "en";
+    const { pathname } = window.location;
+    return publicLanguage(pathname) ?? preferredLanguage(pathname, window.localStorage.getItem("koma-language"), window.navigator.language);
+  });
   const [privateBootstrap] = useState(() => typeof document !== "undefined" && document.getElementById("root")?.dataset.sessionBootstrap === "private");
   const [pathname, setPathname] = useState(() => {
     if (typeof window === "undefined") return "/";
@@ -658,7 +663,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [configNotice, setConfigNotice] = useState("");
   const [hasLegacyDraft, setHasLegacyDraft] = useState(() => {
     if (typeof window === "undefined") return false;
-    const saved = loadAnalysisConfig(window.localStorage);
+    // Accessing the storage object itself can throw before loadAnalysisConfig runs.
+    let storage: Storage;
+    try { storage = window.localStorage; } catch { return false; }
+    const saved = loadAnalysisConfig(storage);
     return Boolean(saved.draft.instruction || saved.draft.outputSchema || saved.draft.suggestionIds.length || saved.defaultConfig);
   });
   const [serviceInfo, setServiceInfo] = useState<ServiceInfo | null>(null);
@@ -725,7 +733,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   }
 
   useEffect(() => {
-    window.localStorage.setItem("koma-language", language);
+    try { window.localStorage.setItem("koma-language", language); }
+    catch { /* The current language remains usable without persistence. */ }
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-koma-seo]").forEach((element) => element.remove());
     document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !privateBootstrap && !authenticated && !job && !showHistory && !unknownPage));
@@ -1279,7 +1288,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   if (authenticated && accountId !== configAccountId) return <SessionShell />;
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
-    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={jobRoute || job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
+    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} onSampleLanguage={next => {
+      setPathname(publicPath(next));
+      setLanguage(next);
+    }} /> : <header className="site-header"><div className="header-inner"><Brand onClick={jobRoute || job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} /><ThemeToggle language={language} />
           {isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={switchLanguage}>{t.language}</button>}
