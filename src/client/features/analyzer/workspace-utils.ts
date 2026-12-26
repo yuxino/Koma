@@ -63,6 +63,14 @@ export function downloadText(text: string, filename: string, mimeType: string): 
   window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
+/** Preserve transcript order and overlapping cues; both playback overlay and list use these indexes. */
+export function activeTranscriptCueIndexes(lines: readonly Pick<ExportTranscriptLine, "startMs" | "endMs">[], currentMs: number): number[] {
+  return lines.reduce<number[]>((indexes, cue, index) => {
+    if (currentMs >= cue.startMs && currentMs < cue.endMs) indexes.push(index);
+    return indexes;
+  }, []);
+}
+
 type SearchableCue = ExportTranscriptLine & { originalText?: string };
 
 function cueMatch(line: SearchableCue, term: string) {

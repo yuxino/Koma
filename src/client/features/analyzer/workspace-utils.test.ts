@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { originalCues } from "../../../server/shared/subtitles.js";
-import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView } from "./workspace-utils.js";
+import { activeTranscriptCueIndexes, filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView } from "./workspace-utils.js";
 
 describe("workspace tools", () => {
+  it("preserves overlapping active cues in source order and uses half-open time intervals", () => {
+    const cues = [{ startMs: 1000, endMs: 1500 }, { startMs: 0, endMs: 1500 }, { startMs: 1500, endMs: 2000 }];
+    expect(activeTranscriptCueIndexes(cues, 0)).toEqual([1]);
+    expect(activeTranscriptCueIndexes(cues, 1000)).toEqual([0, 1]);
+    expect(activeTranscriptCueIndexes(cues, 1499)).toEqual([0, 1]);
+    expect(activeTranscriptCueIndexes(cues, 1500)).toEqual([2]);
+    expect(activeTranscriptCueIndexes(cues, 2000)).toEqual([]);
+    expect(activeTranscriptCueIndexes([], 1000)).toEqual([]);
+  });
+  it("returns only relevant indexes after a long transcript seek", () => {
+    const cues = Array.from({ length: 10_000 }, (_, index) => ({ startMs: index * 1000, endMs: index * 1000 + 1250 }));
+    expect(activeTranscriptCueIndexes(cues, 9_999_000)).toEqual([9998, 9999]);
+    expect(activeTranscriptCueIndexes(cues, 9_999_250)).toEqual([9999]);
+    expect(activeTranscriptCueIndexes(cues, 0)).toEqual([0]);
+  });
   it("matches all query words across a title and summary within the selected status", () => {
     const jobs = [{ title: "Lecture 01", summary: "React state", status: "done" }, { title: "React", summary: "Lecture", status: "processing" }];
     expect(filterJobs(jobs, " REACT lecture ", "done")).toEqual([jobs[0]]);
