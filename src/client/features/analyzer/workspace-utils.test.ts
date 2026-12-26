@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { originalCues } from "../../../server/shared/subtitles.js";
 import { filterJobs, resultToMarkdown, transcriptMatches, transcriptToSrt, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView } from "./workspace-utils.js";
 
 describe("workspace tools", () => {
@@ -32,6 +33,24 @@ describe("workspace tools", () => {
     expect(md).toContain("**00:00:01 · A** Hi");
     expect(md).toContain("````json");
   });
+  it("does not invent repetitions when the original transcript is displayed", () => {
+    const lines = originalCues([
+      { startMs: 4000, endMs: 5000, text: "Thank you" },
+      { startMs: 7000, endMs: 8000, text: "Thank you thank you" }
+    ]);
+    expect(transcriptMatches(lines, "thank you thank you")).toEqual([1]);
+  });
+
+  it("searches both languages without matching across their boundary", () => {
+    const lines = [
+      { startMs: 0, endMs: 1000, text: "电车", originalText: "Train" },
+      { startMs: 4000, endMs: 5000, text: "电车 train", originalText: "Train" }
+    ];
+    expect(transcriptMatches(lines, " 电车 TRAIN ")).toEqual([1]);
+    expect(transcriptMatches(lines, "train")).toEqual([0, 1]);
+    expect(transcriptMatches(lines, "电车")).toEqual([0, 1]);
+  });
+
   it("finds literal subtitle text without treating input as a regular expression", () => {
     const lines = [{ startMs: 0, endMs: 1, text: "React [state]" }, { startMs: 1, endMs: 2, text: "状态" }];
     expect(transcriptMatches(lines, "[STATE]")).toEqual([0]);
