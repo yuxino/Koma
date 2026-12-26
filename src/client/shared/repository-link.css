@@ -125,3 +125,7 @@ header a.repository-link[href]:active {
     stroke: currentColor;
   }
 }
+header a.repository-link [data-star-count] {
+  min-width: 5ch;
+  text-align: center;
+}
