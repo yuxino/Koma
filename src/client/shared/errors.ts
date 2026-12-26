@@ -38,6 +38,7 @@ const translations: Array<[RegExp, string]> = [
   [/VISION_PROVIDER=.*缺少/, "The vision provider configuration is incomplete."],
   [/听写任务失败|没有成功结果|听写任务提交失败/, "Transcription failed. Please try again."],
   [/听写任务没有返回任务编号/, "The transcription service did not return a task id."],
+  [/未能完整读取听写结果/, "Analysis stopped because the transcription response could not be read in full. Subtitles may be incomplete."],
   [/听写结果下载失败/, "Could not download the transcription result. Please try again."],
   [/说话人分离需要配置 PUBLIC_BASE_URL/, "Speaker diarization needs a public service URL (PUBLIC_BASE_URL). Analysis continued without speaker labels."],
   [/音频无法下载/, "The audio file could not be downloaded by the transcription service."],
