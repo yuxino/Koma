@@ -8,12 +8,21 @@ async function check(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(6000);
   let requests = 0;
-  await page.route("**/*", route => {
+  await page.route("**/*", async route => {
     const url = route.request().url();
     if (url === "https://api.github.com/repos/yuxino/Koma") {
       requests++;
       const json = { full_name: "Yuxino/KOMA", stargazers_count: requests === 1 ? 0 : 1262 };
-      return requests === 2 ? route.fulfill({ status: 403 }) : route.fulfill({ json });
+      if (requests === 2) {
+        const status = width === 390 ? 403 : 429;
+        const now = Math.floor(await page.evaluate(() => Date.now()) / 1000);
+        const retry = status === 403 ? "1800" : new Date((now + 1200) * 1000).toUTCString();
+        return route.fulfill({ status, headers: {
+          "Access-Control-Expose-Headers": "Retry-After, X-RateLimit-Reset",
+          "Retry-After": retry, "X-RateLimit-Reset": String(now + (status === 403 ? 900 : 1800))
+        } });
+      }
+      return route.fulfill({ json });
     }
     if (url === origin + "/api/auth/session") return route.fulfill({ json: { enabled: true, authenticated: false } });
     return url.startsWith(origin + "/") ? route.continue() : route.abort();
@@ -54,10 +63,33 @@ async function check(browser, width) {
   assert.equal(requests, 1);
   await page.clock.install();
   await page.reload();
+  const wake = () => page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("focus"));
+  });
   await page.clock.fastForward(601000);
+  assert.equal(requests, 1);
+  await wake();
   await count.getByText("—").waitFor();
   assert.equal(requests, 2);
   await page.clock.fastForward(301000);
+  await wake();
+  await page.locator(".language-picker summary").tap();
+  await page.locator('.language-menu a[lang="zh-CN"]').tap();
+  await page.waitForURL(origin + "/zh/guide/");
+  await page.goBack();
+  await page.waitForURL(origin + "/guide/");
+  await page.reload();
+  await wake();
+  await page.clock.fastForward(1480000);
+  await wake();
+  assert.equal(await count.textContent(), "—");
+  assert.equal(requests, 2);
+  await page.clock.fastForward(21000);
+  assert.equal(requests, 2);
+  await wake();
   await count.getByText("1,262").waitFor();
   assert.equal(requests, 3);
   assert.equal((await count.boundingBox()).width, size);

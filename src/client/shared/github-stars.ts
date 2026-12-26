@@ -22,9 +22,10 @@ interface RefreshOptions {
   fetcher?: typeof fetch;
   now?: number;
   signal?: AbortSignal;
+  onRateLimit?: (until: number) => void;
 }
 
-export async function refreshGithubStars({ fetcher = globalThis.fetch, now, signal }: RefreshOptions = {}): Promise<StarSnapshot | null> {
+export async function refreshGithubStars({ fetcher = globalThis.fetch, now, signal, onRateLimit }: RefreshOptions = {}): Promise<StarSnapshot | null> {
   const currentTime = () => now ?? Date.now();
   if (signal?.aborted) return null;
 
@@ -44,6 +45,9 @@ export async function refreshGithubStars({ fetcher = globalThis.fetch, now, sign
         cache: "no-store",
         signal: controller.signal
       });
+      if ((response.status === 403 || response.status === 429) && !controller.signal.aborted) {
+        onRateLimit?.(rateLimitDeadline(response.headers, currentTime()));
+      }
       if (!response.ok) throw new Error("GitHub repository request failed");
       const data: unknown = await response.json();
       if (!data || typeof data !== "object") throw new Error("Invalid GitHub repository response");
@@ -70,47 +74,76 @@ const CACHE_KEY = "koma:stars:" + REPOSITORY;
 const REFRESH_MS = 10 * 60_000;
 const RETRY_MS = 5 * 60_000;
 
-function readCache(): { at: number; count: number | null } | undefined {
+function rateLimitDeadline(headers: Headers, now: number) {
+  const retry = headers.get("Retry-After")?.trim() ?? "";
+  const reset = headers.get("X-RateLimit-Reset")?.trim() ?? "";
+  const relative = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : 0;
+  // Date.parse also accepts bare numbers and signed strings as calendar dates.
+  const absolute = /^[A-Za-z]{3,9}[, ]/.test(retry) ? Date.parse(retry) : 0;
+  const epoch = /^\d+$/.test(reset) ? Number(reset) * 1000 : 0;
+  const valid = [relative, absolute, epoch].filter(time => Number.isSafeInteger(time) && time > now);
+  return valid.length ? Math.max(...valid) : now + RETRY_MS;
+}
+
+interface Entry { at: number; count: number | null; until: number }
+let memory: Entry | undefined;
+let pending: Promise<Entry> | undefined;
+
+function readCache(now: number): Entry | undefined {
+  // A different document in this tab may have received a limit while this one
+  // was in the back/forward cache. Consult storage on every visible wake-up.
   try {
     const entry = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? "null");
-    if (entry?.repository !== REPOSITORY || !Number.isSafeInteger(entry.at) || entry.at > Date.now()) return;
-    if (entry.count === null || (Number.isSafeInteger(entry.count) && entry.count >= 0)) return entry;
+    if (entry?.repository === REPOSITORY && Number.isSafeInteger(entry.at) && entry.at <= now &&
+      (entry.count === null || (Number.isSafeInteger(entry.count) && entry.count >= 0))) {
+      const until = entry.count !== null ? entry.at + REFRESH_MS :
+        Number.isSafeInteger(entry.until) && entry.until > entry.at ? entry.until : entry.at + RETRY_MS;
+      if (!memory || entry.at >= memory.at) memory = { at: entry.at, count: entry.count, until };
+    }
   } catch { /* Storage may be disabled. */ }
+  return memory && memory.at <= now && now < memory.until ? memory : undefined;
+}
+
+async function loadEntry(): Promise<Entry> {
+  let deadline: number | undefined;
+  const snapshot = await refreshGithubStars({ onRateLimit: until => { deadline = until; } });
+  const at = Date.now();
+  // A request suspended during navigation can finish after another page has
+  // stored a rate limit. Its late result must not shorten that limit.
+  const current = readCache(at);
+  if (current?.count === null && (!deadline || current.until >= deadline)) return current;
+  const until = deadline ?? at + (snapshot ? REFRESH_MS : RETRY_MS);
+  const entry = { at, count: snapshot?.count ?? null, until };
+  memory = entry;
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ repository: REPOSITORY, ...entry })); }
+  catch { /* The in-memory expiry still applies. */ }
+  return entry;
 }
 
 export function watchGithubStars(render: (snapshot: StarSnapshot | null) => void) {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let pending = false;
-  let entry = readCache();
-
+  let disposed = false;
+  let waiting = false;
   async function update() {
-    if (pending || controller.signal.aborted) return;
-    clearTimeout(timer);
-    if (document.hidden) return;
-    const now = Date.now();
-    const remaining = entry ? entry.at + (entry.count === null ? RETRY_MS : REFRESH_MS) - now : 0;
-    if (entry && entry.at <= now && remaining > 0) {
-      render(entry.count === null ? null : { count: entry.count, checkedAt: new Date(entry.at).toISOString() });
-      timer = setTimeout(update, remaining);
-      return;
+    if (document.hidden || disposed || waiting) return;
+    let entry = readCache(Date.now());
+    if (!entry) {
+      waiting = true;
+      // A bounded lookup belongs to the document, even if React remounts the link.
+      pending ??= loadEntry().finally(() => { pending = undefined; });
+      entry = await pending;
+      waiting = false;
+      if (disposed) return;
     }
-    pending = true;
-    const snapshot = await refreshGithubStars({ signal: controller.signal });
-    pending = false;
-    if (controller.signal.aborted) return;
-    entry = { at: Date.now(), count: snapshot?.count ?? null };
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ repository: REPOSITORY, ...entry })); }
-    catch { /* The in-memory expiry still applies. */ }
-    render(snapshot);
-    timer = setTimeout(update, snapshot ? REFRESH_MS : RETRY_MS);
+    render(entry.count === null ? null : { count: entry.count, checkedAt: new Date(entry.at).toISOString() });
   }
 
+  const events = ["pageshow", "focus", "online"];
+  for (const event of events) window.addEventListener(event, update);
   document.addEventListener("visibilitychange", update);
   void update();
   return () => {
-    controller.abort();
-    clearTimeout(timer);
+    disposed = true;
+    for (const event of events) window.removeEventListener(event, update);
     document.removeEventListener("visibilitychange", update);
   };
 }

@@ -112,6 +112,7 @@ it("accepts repository name casing and displays exact counts in the guide and in
 it("shares zero across navigation, cools down on failure and recovers when visible", async () => {
   const doc = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal("document", doc);
+  vi.stubGlobal("window", new EventTarget());
   let value = "";
   vi.stubGlobal("sessionStorage", { getItem: () => value, setItem: (_: string, data: string) => { value = data; } });
   const request = fetcher({ full_name: "Yuxino/KOMA", stargazers_count: 0 });
@@ -126,6 +127,9 @@ it("shares zero across navigation, cools down on failure and recovers when visib
   expect(request).toHaveBeenCalledTimes(1);
   request.mockRejectedValueOnce(new Error("offline"));
   await vi.advanceTimersByTimeAsync(600_000);
+  expect(request).toHaveBeenCalledTimes(1);
+  doc.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(0);
   expect(render).toHaveBeenLastCalledWith(null);
   next();
   const finish = watchGithubStars(render);
@@ -139,4 +143,130 @@ it("shares zero across navigation, cools down on failure and recovers when visib
   expect(render).toHaveBeenLastCalledWith(expect.objectContaining({ count: 42 }));
   finish();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+describe("GitHub cooldown across visible events", () => {
+  function browser() {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { hidden: false });
+    const request = fetcher({ full_name: "Yuxino/KOMA", stargazers_count: 0 });
+    let value = "";
+    vi.stubGlobal("sessionStorage", { getItem: () => value, setItem: (_: string, data: string) => { value = data; } });
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    function wake() {
+      doc.dispatchEvent(new Event("visibilitychange"));
+      for (const event of ["online", "focus", "pageshow"]) win.dispatchEvent(new Event(event));
+    }
+    return { request, wake, doc, win };
+  }
+
+  async function loadPage() {
+    vi.resetModules();
+    return (await import("./github-stars")).watchGithubStars;
+  }
+
+  const reset = String(NOW / 1000 + 1800);
+  const date = new Date(NOW + 1800_000).toUTCString();
+  it.each([
+    [403, "1800", String(NOW / 1000 + 600), 1800],
+    [429, date, "invalid", 1800],
+    [429, "60", reset, 1800],
+    [403, new Date(NOW + 60_000).toUTCString(), reset, 1800],
+    [403, "invalid", "bad", 300],
+    [429, "-1", "100", 300],
+    [500, "1800", reset, 300]
+  ] as const)("respects %i with Retry-After %s and reset %s", async (status, retry, until, seconds) => {
+    const { request, wake, doc } = browser();
+    request.mockResolvedValueOnce(new Response(null, { status, headers: {
+      "Retry-After": retry, "X-RateLimit-Reset": until
+    } }));
+    const render = vi.fn();
+    const stop = (await loadPage())(render);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(render).toHaveBeenLastCalledWith(null);
+    await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+    wake();
+    const stopOther = (await loadPage())(render);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(1);
+    stopOther();
+    doc.hidden = true;
+    await vi.advanceTimersByTimeAsync(1);
+    wake();
+    expect(request).toHaveBeenCalledTimes(1);
+    doc.hidden = false;
+    wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenLastCalledWith(expect.objectContaining({ count: 0 }));
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("re-reads the newer tab deadline when an older page is restored", async () => {
+    const { request, win } = browser();
+    const first = vi.fn();
+    const stop = (await loadPage())(first);
+    await vi.advanceTimersByTimeAsync(601_000);
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "1800" } }));
+    const other = (await loadPage())(vi.fn());
+    await vi.advanceTimersByTimeAsync(301_000);
+    other();
+    win.dispatchEvent(new Event("pageshow"));
+    expect(first).toHaveBeenLastCalledWith(null);
+    expect(request).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1500_000);
+    expect(request).toHaveBeenCalledTimes(2);
+    win.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it("does not let a suspended page overwrite a longer cooldown on its return", async () => {
+    const { request, wake } = browser();
+    let finish!: (r: Response) => void;
+    request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const render = vi.fn();
+    const stop = (await loadPage())(render);
+    request.mockResolvedValueOnce(new Response(null, { status: 403, headers: { "Retry-After": "1800" } }));
+    const other = (await loadPage())(vi.fn());
+    await vi.advanceTimersByTimeAsync(10);
+    other();
+    finish(Response.json({ full_name: "yuxino/Koma", stargazers_count: 99 }));
+    await vi.advanceTimersByTimeAsync(601_000);
+    wake();
+    expect(render).toHaveBeenLastCalledWith(null);
+    expect(request).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("coalesces listeners and remounts without storage, even during an event burst", async () => {
+    const { request, wake } = browser();
+    vi.stubGlobal("sessionStorage", undefined);
+    const watch = await loadPage();
+    const disposed = vi.fn(), active = vi.fn();
+    const stop = watch(disposed);
+    const finish = watch(active);
+    stop();
+    wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(disposed).not.toHaveBeenCalled();
+    expect(active).toHaveBeenLastCalledWith(snapshot(0));
+    finish();
+    const end = watch(active);
+    await vi.advanceTimersByTimeAsync(86400_000);
+    expect(request).toHaveBeenCalledTimes(1);
+    request.mockResolvedValueOnce(Response.json({ full_name: "other/Koma", stargazers_count: 99 }));
+    wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(active).toHaveBeenLastCalledWith(null);
+    end();
+    wake();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 });

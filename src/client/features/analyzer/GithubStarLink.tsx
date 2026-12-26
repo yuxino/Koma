@@ -6,7 +6,7 @@ import "../../shared/repository-link.css";
 
 export function GithubStarLink({ language }: { language: "zh" | "en" }) {
   const [snapshot, setSnapshot] = useState<StarSnapshot | null>(null);
-  useEffect(() => watchGithubStars(setSnapshot), []);
+  useEffect(() => watchGithubStars(setSnapshot), [language]);
 
   return <RepositoryLink href={REPOSITORY_URL} {...describeStars(snapshot, language)} />;
 }
