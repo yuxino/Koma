@@ -1,0 +1,29 @@
+.panel-heading .edit-copy, .caption-copy button {
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13px; padding: 8px 12px; cursor: pointer; white-space: nowrap;
+}
+.panel-heading .edit-copy:hover, .caption-copy button:not(:disabled):hover { border-color: var(--ink); }
+.caption-copy {
+  margin: auto; width: min(520px, 94vw); max-height: 92dvh; overflow: auto; padding: clamp(14px, 4vw, 26px);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 24px 90px #0003; font-size: 14px; line-height: 1.5;
+}
+.caption-copy::backdrop { background: #12131080; }
+.caption-copy h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+.caption-copy p { color: var(--muted); font-size: 13px; margin: 6px 0 16px; }
+.caption-copy .copy-nav, .caption-copy footer, .caption-copy .copy-edits {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.caption-copy section { background: #212421; color: white; text-align: center; border-radius: 12px; padding: 16px; margin: 12px 0 18px; }
+.caption-copy section small { color: #c8ceca; font-variant-numeric: tabular-nums; }
+.caption-copy section div { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; margin-top: 10px; min-height: 1.5em; max-height: 18vh; overflow: auto; }
+.caption-copy textarea { width: 100%; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; background: var(--paper); color: inherit; resize: vertical; }
+.caption-copy :focus-visible { outline: 2px solid #709989; outline-offset: 1px; }
+.caption-copy .copy-edits { font-size: 13px; color: var(--muted); }
+.caption-copy footer { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; justify-content: flex-end; }
+.caption-copy footer button:first-child { margin-right: auto; }
+.caption-copy footer button:not(:first-child) { color: var(--surface); background: var(--ink); }
+.caption-copy button:disabled { opacity: .5; cursor: default; }
+.caption-copy p[role=alert] { color: #cc533a; }
+@media(max-width: 480px) { .caption-copy button { font-size: 12px; padding: 9px 6px; } }
+.caption-copy .copy-download-status { margin: 12px 0 0; }

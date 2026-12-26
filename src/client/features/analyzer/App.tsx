@@ -1,3 +1,4 @@
+import { CaptionCopy } from "./CaptionCopy.js";
 import { LoadingContent, SessionShell } from "../../shared/SessionShell.js";
 import { WorkspacePlayer } from "../../shared/vido/WorkspacePlayer.js";
 import { ThemeToggle } from "../../shared/ThemeToggle.js";
@@ -1410,6 +1411,8 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const selectedFrame = frameIndexAtTime(result.frames, currentMs);
   const selected = result.frames[selectedFrame] || result.frames[0];
   const [previewFrame, setPreviewFrame] = useState<Frame | null>(null);
+  const [captionCopy, setCaptionCopy] = useState<{ cues: SubtitleCue[]; start: number } | null>(null);
+  const selectedLine = useRef<number | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
   const [matchCursor, setMatchCursor] = useState(-1);
   const [resultNotice, setResultNotice] = useState("");
@@ -1420,6 +1423,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   useEffect(() => { setShowSubtitles(!result.hasSubtitles && displayCues.length > 0); }, [result.hasSubtitles, displayCues.length]);
   useEffect(() => {
     const original = originalCues(result.transcript || []);
+    selectedLine.current = null;
     setDisplayCues(original);
     setSubtitleError("");
     if (!original.length || subtitleLanguage === "original") { setTranslating(false); onSubtitleStatusRef.current?.({ translating: false, outcome: "idle" }); return undefined; }
@@ -1442,6 +1446,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
       }
     }).catch((cause) => {
       if (controller.signal.aborted) return;
+      selectedLine.current = null;
       setDisplayCues(original);
       setSubtitleError(translateServerError(cause instanceof Error ? cause.message : String(cause), language));
       onSubtitleStatusRef.current?.({ translating: false, outcome: "failed" });
@@ -1467,6 +1472,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     const next = matchCursor < 0 ? (direction > 0 ? 0 : matchingLines.length - 1) : (matchCursor + direction + matchingLines.length) % matchingLines.length;
     setMatchCursor(next);
     const index = matchingLines[next];
+    selectedLine.current = index;
     syncToTime(displayCues[index].startMs);
     transcriptRefs.current.get(index)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
@@ -1511,9 +1517,21 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     applyPendingSeek();
   }, [result.durationMs, applyPendingSeek]);
   const selectCue = useCallback((line: SubtitleCue, index: number) => {
+    selectedLine.current = index;
     syncToTime(line.startMs);
     if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index));
   }, [syncToTime, transcriptQuery, matchingLines]);
+  function openCaptionCopy() {
+    // Snapshot only the original track. Never read the translation cache for a draft.
+    const cues = originalCues(result.transcript || []);
+    if (!cues.length) return;
+    videoRef.current?.pause();
+    const selected = selectedLine.current;
+    const next = cues.findIndex(line => line.endMs > currentMs);
+    const start = selected !== null && activeCueIndexes.includes(selected) && cues[selected]
+      ? selected : next < 0 ? cues.length - 1 : next;
+    setCaptionCopy({ cues, start });
+  }
   function followPlayback() { if (pendingSeek.current) return; setCurrentMs(Math.round((videoRef.current?.currentTime || 0) * 1000)); }
 
   return <section className="result-layout"><div className="result-main">
@@ -1546,7 +1564,11 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
       ["frames", language === "zh" ? "关键帧" : "Frames"],
       ["exports", language === "zh" ? "数据导出" : "Data"]
     ] as const).map(([view,label]) => <button key={view} type="button" aria-pressed={view === resultView} onClick={() => setResultView(view)}>{label}</button>)}</nav>
-    <div className="result-inspector-content" hidden={resultView !== "transcript"}>  <div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
+    <div className="result-inspector-content" hidden={resultView !== "transcript"}>  <div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div>
+      {subtitleLanguage === "original" && displayCues.length > 0 &&
+        <button type="button" className="edit-copy" aria-haspopup="dialog" onClick={openCaptionCopy}>{language === "zh" ? "修订副本" : "Edit a copy"}</button>}
+    </div>
+    {captionCopy && <CaptionCopy {...captionCopy} jobId={job.id} language={language} close={() => setCaptionCopy(null)} />}
 
     <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${Math.max(0, matchCursor + 1)} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
     <TranscriptRows cues={displayCues} language={language} query={transcriptQuery} bilingual={bilingual}
