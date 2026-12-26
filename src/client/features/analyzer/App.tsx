@@ -1279,7 +1279,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   if (authenticated && accountId !== configAccountId) return <SessionShell />;
 
   return <div className={`app-shell companion-ui workspace-ui${job?.result ? " has-result" : ""}`}>
-    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} /> : <header className="site-header"><div className="header-inner"><Brand onClick={jobRoute || job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
+    {isPublicEntry && !authenticated && !job ? <PublicHeader language={language} onSampleLanguage={next => {
+      setPathname(publicPath(next));
+      setLanguage(next);
+    }} /> : <header className="site-header"><div className="header-inner"><Brand onClick={jobRoute || job || showHistory || showProviders ? goHome : undefined} label={t.backHome} />
       {authenticated && <nav className="workspace-nav" aria-label={language === "zh" ? "工作区导航" : "Workspace navigation"}><button type="button" className={!libraryActive && !showProviders ? "selected" : ""} aria-current={!libraryActive && !showProviders ? "page" : undefined} disabled={generatingSchema} onClick={goHome}>{language === "zh" ? "新建分析" : "New analysis"}</button><button type="button" className={libraryActive ? "selected" : ""} aria-current={libraryActive ? "page" : undefined} disabled={generatingSchema} onClick={enterLibrary}>{language === "zh" ? "我的视频" : "My videos"}{Boolean(auth.session?.legacyJobCount) && <i aria-label={language === "zh" ? "有旧任务可找回" : "Older jobs available"} />}</button></nav>}
       <div className="header-actions"><GithubStarLink language={language} /><ThemeToggle language={language} />
           {isPublicEntry && !authenticated ? <a className="header-button language-button" href={publicPath(language === "en" ? "zh" : "en")} hrefLang={language === "en" ? "zh-CN" : "en"}>{t.language}</a> : <button className="header-button language-button" type="button" disabled={generatingSchema} onClick={switchLanguage}>{t.language}</button>}

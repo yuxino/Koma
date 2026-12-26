@@ -1,17 +1,34 @@
 import { LocalePostcard } from "../../shared/LocalePostcard.js";
-import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { bindPublicNavigation } from "./public-navigation.js";
 import { GithubStarLink } from "./GithubStarLink.js";
 import { publicPath, type PublicLanguage } from "../../shared/public-site.js";
 
-export function PublicHeader({ language, guide = false }: { language: PublicLanguage; guide?: boolean }) {
+export function PublicHeader({ language, guide = false, onSampleLanguage }: { language: PublicLanguage; guide?: boolean; onSampleLanguage?: (next: PublicLanguage) => void }) {
   const zh = language === "zh";
   const home = publicPath(language);
   const header = useRef<HTMLElement>(null);
   useEffect(() => {
     if (header.current) return bindPublicNavigation(header.current);
   }, []);
+  function switchSample(event: MouseEvent<HTMLAnchorElement>, next: PublicLanguage) {
+    if (!onSampleLanguage || next === language || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const sample = document.getElementById("sample");
+    if (!sample || sample.dataset.sampleReady !== "true") return;
+    const { top, bottom } = sample.getBoundingClientRect();
+    if (top >= window.innerHeight || bottom <= (header.current?.getBoundingClientRect().bottom ?? 0)) return;
+
+    // Keep the same media element and reading position while the translated hero reflows.
+    event.preventDefault();
+    const keepPosition = window.scrollY > 0 || window.location.hash === "#sample" || Boolean(sample.querySelector("video")?.currentTime);
+    window.history.pushState(null, "", publicPath(next) + (window.location.hash === "#sample" ? "#sample" : ""));
+    flushSync(() => onSampleLanguage(next));
+    if (keepPosition) window.scrollBy({ top: sample.getBoundingClientRect().top - top, behavior: "instant" });
+    header.current?.querySelector<HTMLElement>(".language-picker summary")?.focus({ preventScroll: true });
+  }
   const sections = <>
     <a href={guide ? "#sign-in" : "#steps"}>{zh ? "开始使用" : "Get started"}</a>
     <a href="#use-cases">{zh ? "使用场景" : "Examples"}</a>
@@ -39,7 +56,7 @@ export function PublicHeader({ language, guide = false }: { language: PublicLang
           </summary>
           <LocalePostcard current={language} panel="language-menu" staticAlternative={guide ? (zh ? "en" : "zh") : undefined}>
             {(["zh", "en"] as const).map(code => (
-              <a key={code} lang={code === "zh" ? "zh-CN" : "en"} href={publicPath(code, guide ? "guide" : "home")}
+              <a key={code} onClick={event => switchSample(event, code)} lang={code === "zh" ? "zh-CN" : "en"} href={publicPath(code, guide ? "guide" : "home")}
                 hrefLang={code === "zh" ? "zh-CN" : "en"} aria-current={code === language ? "page" : undefined}>
                 {code === "zh" ? "简体中文" : "English"}
               </a>
