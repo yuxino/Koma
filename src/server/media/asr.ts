@@ -148,6 +148,18 @@ export function groupWordsToSubtitles(words: Array<{ begin_time?: number; end_ti
   return lines;
 }
 
+// A failed read of a successful response must never look like a silent segment.
+// Non-2xx responses still use the provider's error or the HTTP status fallback.
+async function readSegmentBody(response: Response, signal?: AbortSignal): Promise<unknown> {
+  const body = await response.json().catch(() => {
+    signal?.throwIfAborted();
+    if (!response.ok || response.status === 204) return {};
+    throw new Error("未能完整读取听写结果，字幕可能缺失，已停止分析。");
+  });
+  signal?.throwIfAborted();
+  return body;
+}
+
 export async function requestSegmentSubtitle({
   segment,
   apiKey,
@@ -194,7 +206,7 @@ export async function requestSegmentSubtitle({
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
   });
-  const body = await response.json().catch(() => ({})) as FunAsrSyncResponse;
+  const body = await readSegmentBody(response, signal) as FunAsrSyncResponse;
   if (!response.ok) {
     const message = body.output?.message || (body as { message?: string }).message || (body as { code?: string }).code || asrHttpError(response.status);
     if (/ASR_RESPONSE_HAVE_NO_WORDS/.test(String(message))) return [];
@@ -252,7 +264,7 @@ export async function requestOpenAICompatibleSubtitle({
     body: form,
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
   });
-  const body = await response.json().catch(() => ({})) as OpenAITranscriptionResponse;
+  const body = await readSegmentBody(response, signal) as OpenAITranscriptionResponse;
   if (!response.ok) {
     throw new Error(scrubSecrets(body.error?.message || body.message || asrHttpError(response.status), [apiKey]));
   }

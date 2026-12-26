@@ -1,5 +1,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { compactTranscriptText, groupWordsToSubtitles, requestOpenAICompatibleSubtitle, requestSegmentSubtitle, transcribe } from "./asr.js";
@@ -287,5 +290,102 @@ describe("no-speech segments", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe.each(["openai-compatible", "dashscope"])("%s segment response integrity", (provider) => {
+  async function run(fetchImpl: typeof fetch, signal?: AbortSignal, count = 1, origin = "http://127.0.0.1:12345", timeoutMs = 120000) {
+    const dir = await mkdtemp(join(os.tmpdir(), "koma-body-"));
+    tempDirs.push(dir);
+    const path = join(dir, "segment.mp3");
+    await writeFile(path, "synthetic audio");
+    return transcribe({
+      provider, model: "fixture", apiKey: "fixture-key", baseUrl: origin + "/compatible-mode/v1",
+      timeoutMs, signal,
+      fetchImpl: async (input, options) => {
+        const endpoint = new URL(String(input));
+        expect(endpoint.origin).toBe(origin);
+        expect(endpoint.protocol).toBe("http:");
+        expect(endpoint.hostname).toBe("127.0.0.1");
+        expect(endpoint.pathname).toBe(provider === "dashscope"
+          ? "/api/v1/services/aigc/multimodal-generation/generation"
+          : "/compatible-mode/v1/audio/transcriptions");
+        expect(options?.redirect).toBe("error");
+        return fetchImpl(input, options);
+      },
+      audioSegments: Array.from({ length: count }, (_, i) => ({
+        path, startMs: i * 1000, endMs: (i + 1) * 1000
+      }))
+    });
+  }
+
+  const silence = () => Response.json(provider === "dashscope"
+    ? { output: { sentence: { words: [], text: "" } } }
+    : { segments: [], text: "" });
+
+  it("stops on a broken third response without replaying or exposing the stream error", async () => {
+    let calls = 0;
+    await expect(run(async () => {
+      if (++calls !== 3) return silence();
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"text":"'));
+          controller.error(new Error("private-fragment fixture-key"));
+        }
+      }));
+    }, undefined, 4)).rejects.toThrow(/^未能完整读取听写结果，字幕可能缺失，已停止分析。$/);
+    expect(calls).toBe(3);
+  });
+
+  it.each(["disconnect", "timeout"])("rejects an incomplete real HTTP 200 body (%s) without resending", async (mode) => {
+    let calls = 0;
+    const server = createServer((request, response) => {
+      request.resume();
+      if (++calls !== 3) {
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify(provider === "dashscope"
+          ? { output: { sentence: { words: [], text: "" } } }
+          : { segments: [], text: "" }));
+        return;
+      }
+      response.writeHead(200, { "Content-Type": "application/json", "Content-Length": "4096" });
+      response.write('{"text":"private-fragment');
+      if (mode === "disconnect") setTimeout(() => response.destroy(), 25);
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+    try {
+      // The shared test wrapper verifies the exact loopback endpoint before real fetch.
+      await expect(run(fetch, undefined, 4, origin, 700)).rejects.toThrow(/^未能完整读取听写结果，字幕可能缺失，已停止分析。$/);
+      expect(calls).toBe(3);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  });
+
+  it("does not treat truncated JSON as silence", async () => {
+    await expect(run(async () => new Response('{"text":'))).rejects.toThrow("未能完整读取听写结果");
+  });
+
+  it("preserves caller cancellation while consuming the last response", async () => {
+    const caller = new AbortController();
+    const reason = new DOMException("cancelled", "AbortError");
+    await expect(run(async () => new Response(new ReadableStream({
+      pull(controller) {
+        caller.abort(reason);
+        controller.error(new Error("socket closed"));
+      }
+    })), caller.signal)).rejects.toBe(reason);
+  });
+
+  it("keeps empty transcripts and explicit no-content responses valid", async () => {
+    await expect(run(async () => silence())).resolves.toEqual([]);
+    await expect(run(async () => new Response(null, { status: 204 }))).resolves.toEqual([]);
+  });
+
+  it("keeps the HTTP status fallback on non-JSON errors", async () => {
+    await expect(run(async () => new Response("private", { status: 429 }))).rejects.toThrow("HTTP 429");
   });
 });

@@ -15,6 +15,7 @@ describe("translateServerError", () => {
     expect(translateServerError("Sign in to open your private video.", "en")).toBe("Sign in to open your private video.");
     expect(translateServerError("服务重启中断了这次分析。如果原视频还在，可以直接重试。", "en")).toContain("retry");
     expect(translateServerError("模型服务拒绝了这次请求（HTTP 401）。请检查 API Key 或模型权限。", "en")).toContain("API key");
+    expect(translateServerError("未能完整读取听写结果，字幕可能缺失，已停止分析。", "en")).toContain("Subtitles may be incomplete");
     expect(translateServerError("听写服务请求过于频繁（HTTP 429）。请稍后重试。", "en")).toContain("rate-limiting");
     expect(translateServerError("今天的公开演示次数已经用完，请明天再来。", "en")).toContain("public demo allowance");
     expect(translateServerError("请先登录管理后台，再开始生成或分析。", "en")).toContain("administrator");
