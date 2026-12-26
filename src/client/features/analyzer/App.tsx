@@ -591,7 +591,12 @@ function Brand({ onClick, label }: { onClick?: () => void; label?: string }) {
 }
 
 function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
-  const [language, setLanguage] = useState<Language>(() => initialLanguage ?? (typeof window === "undefined" ? "en" : preferredLanguage(window.location.pathname, window.localStorage.getItem("koma-language"), window.navigator.language)));
+  const [language, setLanguage] = useState<Language>(() => {
+    if (initialLanguage) return initialLanguage;
+    if (typeof window === "undefined") return "en";
+    const { pathname } = window.location;
+    return publicLanguage(pathname) ?? preferredLanguage(pathname, window.localStorage.getItem("koma-language"), window.navigator.language);
+  });
   const [privateBootstrap] = useState(() => typeof document !== "undefined" && document.getElementById("root")?.dataset.sessionBootstrap === "private");
   const [pathname, setPathname] = useState(() => {
     if (typeof window === "undefined") return "/";
@@ -658,7 +663,10 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [configNotice, setConfigNotice] = useState("");
   const [hasLegacyDraft, setHasLegacyDraft] = useState(() => {
     if (typeof window === "undefined") return false;
-    const saved = loadAnalysisConfig(window.localStorage);
+    // Accessing the storage object itself can throw before loadAnalysisConfig runs.
+    let storage: Storage;
+    try { storage = window.localStorage; } catch { return false; }
+    const saved = loadAnalysisConfig(storage);
     return Boolean(saved.draft.instruction || saved.draft.outputSchema || saved.draft.suggestionIds.length || saved.defaultConfig);
   });
   const [serviceInfo, setServiceInfo] = useState<ServiceInfo | null>(null);
@@ -725,7 +733,8 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   }
 
   useEffect(() => {
-    window.localStorage.setItem("koma-language", language);
+    try { window.localStorage.setItem("koma-language", language); }
+    catch { /* The current language remains usable without persistence. */ }
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-koma-seo]").forEach((element) => element.remove());
     document.head.insertAdjacentHTML("beforeend", pageMetadata(language, isPublicEntry && !privateBootstrap && !authenticated && !job && !showHistory && !unknownPage));
