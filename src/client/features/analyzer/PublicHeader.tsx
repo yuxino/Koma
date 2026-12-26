@@ -1,3 +1,6 @@
+import { markLocaleChoice } from "../../shared/localeArrival.js";
+import "../../shared/locale-arrival.css";
+import { confirmPublicLanguage } from "./public-locale.js";
 import { LocalePostcard } from "../../shared/LocalePostcard.js";
 import { flushSync } from "react-dom";
 import { useEffect, useRef, type MouseEvent } from "react";
@@ -58,11 +61,13 @@ export function PublicHeader({ language, guide = false, onSampleLanguage }: { la
     if (top >= window.innerHeight || bottom <= (header.current?.getBoundingClientRect().bottom ?? 0)) return;
 
     // Keep the same media element and reading position while the translated hero reflows.
+    markLocaleChoice(event.nativeEvent, { current: language, locale: event.currentTarget.lang });
     event.preventDefault();
     const keepPosition = window.scrollY > 0 || window.location.hash === "#sample" || Boolean(sample.querySelector("video")?.currentTime);
     rememberSamplePosition();
     window.history.pushState(null, "", publicPath(next) + (window.location.hash === "#sample" ? "#sample" : ""));
     flushSync(() => onSampleLanguage(next));
+    if (header.current) confirmPublicLanguage(header.current);
     if (keepPosition) window.scrollBy({ top: sample.getBoundingClientRect().top - top, behavior: "instant" });
     rememberSamplePosition();
     header.current?.querySelector<HTMLElement>(".language-picker summary")?.focus({ preventScroll: true });
@@ -76,9 +81,9 @@ export function PublicHeader({ language, guide = false, onSampleLanguage }: { la
   const moreLabel = guide ? (zh ? "回首页" : "Home") : (zh ? "使用指南" : "Guide");
   return <header className="koma-masthead" ref={header}>
     <div className="family-bar">
-      <a className="family-brand" href={home}>
+      <a className="family-brand" href={home} aria-label="Koma">
         <img src="/koma-mark.webp" width="38" height="38" alt="" />
-        Koma
+        <span>Koma</span>
       </a>
       <nav aria-label={zh ? "主导航" : "Main navigation"}>{sections}</nav>
       <div className="koma-tools">

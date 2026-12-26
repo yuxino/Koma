@@ -48,7 +48,7 @@ header a.repository-link .star-count {
   padding-left: var(--repo-gap);
   border-left: 1px solid var(--repo-line);
 }
-header a.repository-link .star-count svg {
+header a.repository-link :is(.star-count, .repository-total) svg {
   display: block;
   width: 14px;
   height: 14px;
@@ -56,7 +56,7 @@ header a.repository-link .star-count svg {
   stroke: #ae7109;
   stroke-width: 1.25;
 }
-html[data-theme="dark"] header a.repository-link .star-count svg {
+html[data-theme="dark"] header a.repository-link :is(.star-count, .repository-total) svg {
   color: #ffcd66;
   stroke: #ffda8a;
 }
@@ -108,7 +108,7 @@ header a.repository-link[href]:active {
       border-color 160ms,
       transform 120ms;
   }
-  header a.repository-link .star-count svg {
+  header a.repository-link :is(.star-count, .repository-total) svg {
     transition: transform 220ms cubic-bezier(0.2, 0.85, 0.25, 1.4);
   }
   header a.repository-link[href]:active {
@@ -116,16 +116,64 @@ header a.repository-link[href]:active {
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  header a.repository-link:hover .star-count svg {
+  header a.repository-link:hover :is(.star-count, .repository-total) svg {
     transform: rotate(12deg) scale(1.12);
   }
 }
 @media (forced-colors: active) {
-  header a.repository-link .star-count svg {
+  header a.repository-link :is(.star-count, .repository-total) svg {
     stroke: currentColor;
   }
 }
-header a.repository-link [data-star-count] {
-  min-width: 5ch;
-  text-align: center;
+
+/* One live layout. Keep the same outer width at zero, five digits and unknown.
+   A longer number or enlarged text can grow instead of being clipped. */
+header a.repository-link[data-product-stars][href] {
+  min-height: 44px;
+  min-width: calc(66px + 6ch);
+  width: max-content;
+  max-width: none;
+  padding-inline: 9px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  unicode-bidi: isolate;
+}
+header a.repository-link[data-product-stars]::before {
+  content: none;
+}
+header a.repository-link[data-product-stars] .repository-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+header a.repository-link[data-product-stars] [data-star-count] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+header a.repository-link[data-product-stars="stale"] [data-star-count] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+header a.repository-link[data-product-stars="unknown"] [data-star-count] {
+  color: color-mix(in srgb, currentColor 68%, transparent);
+}
+@media (max-width: 480px) {
+  header a.repository-link[data-product-stars][href] {
+    min-width: calc(41px + 6ch);
+    padding-inline: 3px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  header a.repository-link[data-product-stars] > svg {
+    width: 16px;
+    height: 16px;
+  }
+  header a.repository-link[data-product-stars] .repository-total {
+    gap: 2px;
+  }
+  header a.repository-link[data-product-stars] .repository-total svg {
+    width: 12px;
+    height: 12px;
+  }
 }

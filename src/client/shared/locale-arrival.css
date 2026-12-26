@@ -1,0 +1,74 @@
+/* Below open menus. Sites with a fixed bottom bar can reserve its height. */
+.locale-arrival {
+  position: fixed;
+  z-index: 80;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--locale-arrival-offset, 0px) + 14px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--hairline, #dedfd9);
+  background: var(--paper-bg, #fff);
+  color: var(--ink, #232522);
+  box-shadow: 0 4px 18px #1418101f;
+  font: 600 1rem/1.35 system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+}
+
+.locale-arrival[data-visible] { opacity: 1; }
+.locale-arrival bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.locale-arrival:has(> .railway-window) {
+  gap: 12px;
+  padding-block: 6px;
+  padding-inline-start: 6px;
+}
+.locale-arrival > .railway-window {
+  display: block;
+  position: static;
+  flex: none;
+  width: min(44vw, 184px);
+  margin: 0;
+  border-radius: 10px;
+}
+html[data-theme="dark"] .locale-arrival {
+  background: var(--paper-bg, #232623);
+  color: var(--ink, #f5f6f1);
+  border-color: var(--hairline, #484d48);
+}
+@media (max-height: 480px) {
+  .locale-arrival > .railway-window { width: min(31vw, 132px); }
+}
+@media (max-height: 300px), (max-width: 260px) {
+  .locale-arrival > .railway-window { display: none; }
+  .locale-arrival:has(> .railway-window) { padding-inline-start: 16px; }
+}
+
+/* Still and immediately readable by default, including reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .locale-arrival[data-visible] { animation: locale-confirm 2.8s ease-out both; }
+  .locale-arrival[data-visible] .railcar { animation: locale-train 2.8s linear both; }
+}
+@keyframes locale-confirm {
+  from { opacity: .78; transform: translateY(5px); }
+  7%, 93% { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(3px); }
+}
+@keyframes locale-train {
+  from { transform: translateX(8px); }
+  to { transform: translateX(150px); }
+}

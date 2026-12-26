@@ -10,9 +10,11 @@ async function check(browser, width) {
   let requests = 0;
   await page.route("**/*", async route => {
     const url = route.request().url();
-    if (url === "https://api.github.com/repos/yuxino/Koma") {
+    if (url.startsWith("https://img.shields.io/badge/dynamic/json.json?")) {
+      assert.equal(new URL(url).searchParams.get("url"), "https://api.github.com/repos/yuxino/Koma");
+      assert.equal(route.request().headers().referer, undefined);
       requests++;
-      const json = { full_name: "Yuxino/KOMA", stargazers_count: requests === 1 ? 0 : 1262 };
+      const json = { label: "stars", message: requests === 1 ? "0" : "12345" };
       if (requests === 2) {
         const status = width === 390 ? 403 : 429;
         const now = Math.floor(await page.evaluate(() => Date.now()) / 1000);
@@ -31,7 +33,25 @@ async function check(browser, width) {
   await page.goto(origin + "/zh/");
   await page.waitForSelector('[data-sample-ready="true"]');
   await count.getByText("0", { exact: true }).waitFor();
-  const size = (await count.boundingBox()).width;
+  const repo = page.locator(".koma-masthead a.repository-link");
+  const size = (await repo.boundingBox()).width;
+  const checkHeader = async () => {
+    const boxes = await page.locator(".koma-masthead :is(a, button, summary):visible").evaluateAll(items => items.map(item => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return { x, y: y + height / 2, width, height };
+    }));
+    assert.ok(boxes.every(b => b.width >= 44 && b.height >= 44 && b.x >= 0 && b.x + b.width <= width));
+    assert.ok(boxes.every((b, i) => Math.abs(b.y - boxes[0].y) < 2 && (!i || b.x >= boxes[i - 1].x + boxes[i - 1].width - .5)));
+    assert.ok(await count.isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  };
+  await checkHeader();
+  const feedback = async (lang, label) => {
+    const arrival = page.locator(".locale-arrival[data-visible]");
+    await arrival.waitFor();
+    assert.equal(await arrival.locator("bdi").textContent(), label);
+    assert.equal(await arrival.locator(".railway-window").getAttribute("data-scene"), lang);
+  };
   await page.locator('a[href="#sample"]').first().tap();
   const video = page.locator("#sample video");
   await page.waitForFunction(() => document.querySelector("video").currentTime === 4);
@@ -43,6 +63,7 @@ async function check(browser, width) {
   const top = await position();
   await page.locator('.language-menu a[lang="en"]').tap();
   await page.waitForSelector('html[lang="en"]');
+  await feedback("en", "English");
   await page.waitForFunction(t => !document.querySelector("video").paused && document.querySelector("video").currentTime > t, time);
   assert.equal(await page.locator("#sample-caption-query").inputValue(), "train");
   assert.ok(Math.abs(await position() - top) < 2);
@@ -53,6 +74,7 @@ async function check(browser, width) {
   await page.locator(".language-picker summary").tap();
   await page.locator('.language-menu a[lang="zh-CN"]').tap();
   await page.waitForSelector('html[lang="zh-CN"]');
+  await feedback("zh", "简体中文");
   assert.equal(await video.evaluate(v => v.paused && v.currentTime), paused);
   assert.ok(Math.abs(await position() - pausedTop) < 2);
   assert.equal(await page.locator("#sample-caption-query").inputValue(), "电车");
@@ -69,31 +91,32 @@ async function check(browser, width) {
     window.dispatchEvent(new Event("online"));
     window.dispatchEvent(new Event("focus"));
   });
-  await page.clock.fastForward(601000);
-  assert.equal(requests, 1);
+  await page.clock.fastForward(181000);
   await wake();
-  await count.getByText("—").waitFor();
+  await page.locator('[data-product-stars="stale"]').waitFor();
+  assert.equal(await count.textContent(), "0");
   assert.equal(requests, 2);
   await page.clock.fastForward(301000);
   await wake();
   await page.locator(".language-picker summary").tap();
   await page.locator('.language-menu a[lang="zh-CN"]').tap();
   await page.waitForURL(origin + "/zh/guide/");
+  await feedback("zh", "简体中文");
   await page.goBack();
   await page.waitForURL(origin + "/guide/");
   await page.reload();
   await wake();
+  assert.equal(await page.locator(".locale-arrival").count(), 0);
   await page.clock.fastForward(1480000);
   await wake();
-  assert.equal(await count.textContent(), "—");
+  assert.equal(await count.textContent(), "0");
   assert.equal(requests, 2);
   await page.clock.fastForward(21000);
-  assert.equal(requests, 2);
   await wake();
-  await count.getByText("1,262").waitFor();
+  await count.getByText("12,345").waitFor();
   assert.equal(requests, 3);
-  assert.equal((await count.boundingBox()).width, size);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal((await repo.boundingBox()).width, size);
+  await checkHeader();
   console.log({ width, top, paused, requests });
   await page.close();
 }
@@ -133,6 +156,7 @@ async function checkHistory(page, width, first, second) {
       }
       return ys;
     });
+    assert.equal(await page.locator(".locale-arrival").count(), 0);
     assert.ok(frames.every(y => Math.abs(y - tops[index]) < 2), JSON.stringify({ width, action, index, tops, frames }));
     assert.equal(await video.evaluate(v => v.paused && v.currentTime), 4);
     assert.equal(await page.locator("#sample-caption-query").inputValue(), lang === "en" ? "train" : "电车");
@@ -155,6 +179,6 @@ async function checkHistory(page, width, first, second) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
-  try { for (const width of [390, 320]) await check(browser, width); }
+  try { for (const width of [320, 342, 375, 390]) await check(browser, width); }
   finally { await browser.close(); }
 })();

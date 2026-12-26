@@ -23,8 +23,12 @@
   gap: 24px;
 }
 .koma-masthead nav { color: var(--body-copy); }
+.koma-masthead .family-bar > nav > a { min-width:44px; justify-content:center; }
 .koma-masthead nav > a:not(.family-cta) { display:inline-flex; align-items:center; min-height:44px; }
-.koma-tools { margin-left: auto; gap: 18px; }
+.koma-tools { margin-left: auto; gap: 12px; flex: none; }
+.koma-masthead .family-brand { min-width: 44px; min-height: 44px; justify-content: center; }
+.koma-masthead .family-cta, .koma-masthead details[open] .locale-postcard.locale-postcard > a[lang] { min-height: 44px; }
+.koma-masthead button.theme-toggle { width: 44px; height: 44px; }
 .koma-masthead nav > a:not(.family-cta):hover,
 .koma-home a:not(.family-primary):hover,
 .koma-footer a:hover,
@@ -202,7 +206,7 @@
   .koma-masthead .family-bar > nav { display: none; }
   .koma-masthead .koma-sections { display: block; }
   .koma-sections summary {
-    display: grid; place-items: center; width: 36px; height: 38px;
+    display: grid; place-items: center; width: 44px; height: 44px;
     list-style: none; cursor: pointer; border-radius: 11px;
   }
   .koma-sections summary::-webkit-details-marker { display: none; }
@@ -226,12 +230,11 @@
   .koma-sample { border-radius: 20px; padding: 0 5% 5%; }
 }
 @media (max-width: 540px) {
-  .koma-tools { gap: 12px; }
   .koma-masthead .family-bar { gap: 8px; font-size: 13px; }
   .koma-footer .family-brand { flex: 1 0 100%; }
   .koma-sample > header { min-height: 44px; }
 }
-@media (max-width: 429px) {
+@media (max-width: 510px) {
   .koma-masthead .family-cta { display: none; }
   .koma-masthead .koma-sections nav > a.koma-other-page { display: inline-flex; font-weight: 650; }
 }
@@ -292,8 +295,7 @@
   .app-shell.companion-ui.workspace-ui .workspace-compose .workbench-analysis { padding-left:0; }
 }
 
-.koma-tools { gap:12px; }
-.koma-tools .language-picker summary { display:flex; align-items:center; justify-content:center; min-height:38px; gap:6px; list-style:none; cursor:pointer; color:var(--body-copy); }
+.koma-tools .language-picker summary { display:flex; align-items:center; justify-content:center; min-height:44px; gap:6px; list-style:none; cursor:pointer; color:var(--body-copy); }
 .koma-tools .compact-locale { display:none; }
 .koma-sample .sample-copy { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12px; color:var(--body-copy); }
 .koma-sample .sample-copy button { white-space:nowrap; font-size:13px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
@@ -317,6 +319,11 @@
   .koma-tools { gap:4px; }
   .koma-tools .language-picker summary svg:first-child { display:none; }
   .koma-tools .language-picker summary { min-width:44px; border-radius:12px; background:var(--surface); color:var(--ink); }
+}
+@media (max-width: 369px) {
+  .koma-masthead .family-brand span { display: none; }
+  .koma-masthead .family-bar { gap: 4px; }
+  .koma-tools { gap: 2px; }
 }
 @media(max-width:359px) {
   .koma-home .family-hero .koma-sample { padding-bottom:2%; }
