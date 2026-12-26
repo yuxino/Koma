@@ -593,7 +593,7 @@
   .app-shell.companion-ui.workspace-ui:has(> .site-header) {
     --desk-bar: 96px;
     .site-header:has(.workspace-nav) { height: var(--desk-bar); }
-    .header-inner:has(.workspace-nav) { padding: 5px 0 0; grid-template-rows: 46px 44px; }
+    .header-inner:has(.workspace-nav) { padding: 5px 0 0; gap: 0 8px; grid-template-rows: 46px 44px; }
     .workspace-nav { gap: 22px; }
     .brand-lockup strong { font-size: 20px; }
     .account-trigger { min-width: 44px; justify-content: center; }
@@ -611,6 +611,16 @@
     .transcript-search input { font-size: 16px; }
     .workspace-compose .capture-foot { flex-direction: column-reverse; align-items: stretch; }
     .capture-foot span { justify-content: center; text-align: center; }
+  }
+}
+/* On narrow signed-in screens the repository link must not cover the brand.
+   Its accessible label still carries the star count; public and wider headers keep it visible. */
+@media (max-width: 389px) {
+  .app-shell.companion-ui.workspace-ui .site-header:has(.workspace-nav) {
+    .brand-lockup { gap: 5px; }
+    .brand-lockup > .companion-portrait { width: 30px; height: 30px; }
+    a.repository-link[href] { width: 44px; min-height: 44px; padding: 0; }
+    a.repository-link .star-count { display: none; }
   }
 }
 @media (max-width: 374px) {
