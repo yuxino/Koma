@@ -27,7 +27,7 @@ describe("public caption sample", () => {
   });
   it.each(["en", "zh"] as const)("renders a labelled, static-safe %s sample with no external source", language => {
     const html = renderToStaticMarkup(<PublicSample language={language}/>);
-    expect(html).toContain('src="/koma-coast.mp4"');
+    expect(html).toContain('src="/koma-coast.mp4?v=2"');
     expect(html).toContain('poster="/koma-coast.webp"');
     expect(html).toContain(`src="/koma-sample-${language}.vtt"`);
     expect(html).toContain(language === "zh" ? "海边一日" : "A Day by the Sea");

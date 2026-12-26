@@ -264,7 +264,7 @@ export function SamplePlayer({ ref, language, interactive, title, failure, lines
         setBuffer(0);
       }}
       onTimeUpdate={event => { if (pending.current === null && !failed) setTime(event.currentTarget.currentTime); }}>
-      <source src="/koma-coast.mp4" type="video/mp4" onError={fail} />
+      <source src="/koma-coast.mp4?v=2" type="video/mp4" onError={fail} />
       <track ref={track} key={language} kind="captions" srcLang={language}
         label={language === "zh" ? "简体中文" : "English"} src={"/koma-sample-" + language + ".vtt"} />
     </video>

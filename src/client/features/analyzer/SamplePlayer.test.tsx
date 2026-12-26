@@ -15,7 +15,7 @@ describe("coast sample player", () => {
     const html = renderToStaticMarkup(<SamplePlayer language={language} title="Coast" interactive
       lines={matchingSampleLines(language, "")} failure="Failed" onChapter={() => {}}/>);
     expect(html).not.toMatch(/<video[^>]+controls=""/);
-    expect(html).toContain('src="/koma-coast.mp4"');
+    expect(html).toContain('src="/koma-coast.mp4?v=2"');
     expect(html).toContain('src="/koma-sample-' + language + '.vtt"');
     expect(html).toContain('aria-label="' + (language === "zh" ? "播放" : "Play") + '"');
     expect(html).toContain('aria-label="' + (language === "zh" ? "字幕" : "Captions") + '"');
