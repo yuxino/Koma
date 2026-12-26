@@ -2,7 +2,7 @@ import { LoadingContent, SessionShell } from "../../shared/SessionShell.js";
 import { WorkspacePlayer } from "../../shared/vido/WorkspacePlayer.js";
 import { ThemeToggle } from "../../shared/ThemeToggle.js";
 import { CompanionPortrait } from "./CompanionPortrait.js";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type FormEvent, type DragEvent, type KeyboardEvent, type ChangeEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type FormEvent, type DragEvent, type KeyboardEvent, type ChangeEvent } from "react";
 import {
   ANALYSIS_SUGGESTION_IDS,
   MAX_ANALYSIS_INSTRUCTION_CHARS,
@@ -37,7 +37,7 @@ import { classifyMissingJobAccess, createWorkspaceRequestGuard, type AccessSessi
 import { WorkspaceLibrary } from "./WorkspaceLibrary.js";
 import { EvidenceTimeline } from "./EvidenceTimeline.js";
 import { useGithubSession } from "./github-session.js";
-import { downloadText, resultToMarkdown, transcriptMatches, showTranscriptOriginal, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView, type WorkspaceView } from "./workspace-utils.js";
+import { activeTranscriptCueIndexes, downloadText, resultToMarkdown, transcriptMatches, showTranscriptOriginal, momentOffset, localizeWorkspace, navigateWorkspace, workspaceView, type WorkspaceView } from "./workspace-utils.js";
 import { SubtitleToolbar } from "./SubtitleToolbar.js";
 import { defaultSubtitleLanguageForBrowser, storeSubtitleLanguage, type SubtitleLanguage } from "../../shared/subtitle-language.js";
 import { cuesToSrt, cuesToVtt, originalCues, type SubtitleCue } from "../../../server/shared/subtitles.js";
@@ -1397,7 +1397,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const t = copy[language]; const result = job.result as AnalysisResult;
   const initialMoment = momentOffset(typeof window === "undefined" ? "" : window.location.search, result.durationMs);
   const pendingSeek = useRef<{ atMs: number; play: boolean } | null>(initialMoment ? { atMs: initialMoment, play: false } : null);
-  const [selectedFrame, setSelectedFrame] = useState(() => frameIndexAtTime(result.frames, initialMoment)); const [currentMs, setCurrentMs] = useState(initialMoment); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
+  const [currentMs, setCurrentMs] = useState(initialMoment); const [showSubtitles, setShowSubtitles] = useState(false); const [linkCopied, setLinkCopied] = useState(false); const [deleting, setDeleting] = useState(false); const videoRef = useRef<HTMLVideoElement>(null);
   const [resultView, setResultView] = useState<"transcript" | "overview" | "frames" | "exports">("transcript");
   const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>("original");
   const [translationTarget, setTranslationTarget] = useState<SubtitleLanguage>(() => defaultSubtitleLanguageForBrowser(language, typeof window === "undefined" ? null : window.localStorage));
@@ -1407,6 +1407,7 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   const [translating, setTranslating] = useState(false);
   const [subtitleError, setSubtitleError] = useState("");
   const [trackUrl, setTrackUrl] = useState("");
+  const selectedFrame = frameIndexAtTime(result.frames, currentMs);
   const selected = result.frames[selectedFrame] || result.frames[0];
   const [previewFrame, setPreviewFrame] = useState<Frame | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
@@ -1453,7 +1454,10 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     setTrackUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [displayCues, bilingual, subtitleLanguage]);
-  const activeSubtitle = showSubtitles ? displayCues.find((line) => currentMs >= line.startMs && currentMs < line.endMs) : null;
+  // The signature stays unchanged while the playhead moves within the same cues.
+  // Preserve overlaps and original order (the on-video subtitle uses the first active cue).
+  const activeCueIndexes = activeTranscriptCueIndexes(displayCues, currentMs);
+  const activeSubtitle = showSubtitles ? displayCues[activeCueIndexes[0]] : undefined;
   async function copyReplayLink() {
     try { const replayUrl = new URL(window.location.href); replayUrl.search = currentMs > 0 ? `?t=${Math.round(currentMs)}` : ""; await navigator.clipboard.writeText(replayUrl.href); setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1600); }
     catch { setResultNotice(language === "zh" ? "复制没有成功，可以复制浏览器地址栏中的链接。" : "Could not copy. You can copy the link from your browser’s address bar."); }
@@ -1491,23 +1495,26 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     catch (cause) { window.alert(translateServerError(cause instanceof Error ? cause.message : String(cause), language)); }
     finally { setDeleting(false); }
   }
-  function applyPendingSeek() {
+  const applyPendingSeek = useCallback(() => {
     const video = videoRef.current;
     const pending = pendingSeek.current;
     if (!video || !pending || video.readyState < 1) return;
     pendingSeek.current = null;
     video.currentTime = pending.atMs / 1000;
     if (pending.play) video.play().catch(() => undefined);
-  }
-  function syncToTime(atMs: number, shouldPlay = false) {
+  }, []);
+  const syncToTime = useCallback((atMs: number, shouldPlay = false) => {
     const targetMs = Math.min(result.durationMs || atMs, Math.max(0, Number(atMs) || 0));
     pendingSeek.current = { atMs: targetMs, play: shouldPlay };
     if (!shouldPlay) videoRef.current?.pause();
     setCurrentMs(targetMs);
-    setSelectedFrame(frameIndexAtTime(result.frames, targetMs));
     applyPendingSeek();
-  }
-  function followPlayback() { if (pendingSeek.current) return; const nextMs = Math.round((videoRef.current?.currentTime || 0) * 1000); setCurrentMs(nextMs); setSelectedFrame(frameIndexAtTime(result.frames, nextMs)); }
+  }, [result.durationMs, applyPendingSeek]);
+  const selectCue = useCallback((line: SubtitleCue, index: number) => {
+    syncToTime(line.startMs);
+    if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index));
+  }, [syncToTime, transcriptQuery, matchingLines]);
+  function followPlayback() { if (pendingSeek.current) return; setCurrentMs(Math.round((videoRef.current?.currentTime || 0) * 1000)); }
 
   return <section className="result-layout"><div className="result-main">
     <div className="result-heading"><div className="result-title"><span className="page-label">{t.completed} · {formatDate(job.createdAt, language)}</span><FitTitle>{result.title || t.resultFallback}</FitTitle></div><div className="result-actions"><button className="restart-button" type="button" onClick={onRestart}><Glyph name="arrow" size={15} />{t.restart}</button><button className="clear-button" type="button" onClick={() => void copyReplayLink()}><Glyph name="link" size={16} />{linkCopied ? t.linkCopied : job.visibility === "legacy-link" ? (language === "zh" ? "复制旧版回看链接" : "Copy legacy replay link") : t.clear}</button>{job.owned && <button className="result-delete-button" type="button" disabled={deleting} onClick={() => void deleteResult()}><Glyph name="trash" size={16} />{deleting ? t.deleting : t.deleteOwn}</button>}</div></div>
@@ -1542,7 +1549,9 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
     <div className="result-inspector-content" hidden={resultView !== "transcript"}>  <div className="panel-heading"><div><h2>{t.subtitlePanel}</h2><p>{t.subtitlePanelText}</p></div><span className="live-dot" /></div>
 
     <div className="transcript-search"><label><span className="sr-only">{language === "zh" ? "搜索字幕" : "Search transcript"}</span><input type="search" value={transcriptQuery} onChange={(event) => setTranscriptQuery(event.target.value)} placeholder={language === "zh" ? "找到你记得的那一句…" : "Find the words you remember…"} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpMatch(event.shiftKey ? -1 : 1); } }} /></label>{transcriptQuery.trim() && <div className="transcript-search-controls"><span role="status">{matchingLines.length ? `${Math.max(0, matchCursor + 1)} / ${matchingLines.length}` : (language === "zh" ? "没有找到相关字幕" : "No matching subtitles")}</span><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "上一条匹配字幕" : "Previous match"} onClick={() => jumpMatch(-1)}><Icon name="arrow-up" size={17} /></button><button type="button" disabled={!matchingLines.length} aria-label={language === "zh" ? "下一条匹配字幕" : "Next match"} onClick={() => jumpMatch(1)}><Icon name="arrow-down" size={17} /></button></div>}</div>
-    <div className="transcript-list">{displayCues.length ? displayCues.map((line, index) => { const active = currentMs >= line.startMs && currentMs < line.endMs; const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice; if (transcriptQuery.trim() && !matchingLineSet.has(index)) return null; return <button ref={(element) => { if (element) transcriptRefs.current.set(index, element); else transcriptRefs.current.delete(index); }} type="button" className={`transcript-line ${active ? "active" : ""} ${transcriptQuery.trim() && matchingLines[matchCursor] === index ? "search-current" : ""}`} aria-pressed={active} key={`${line.startMs}-${index}`} onClick={() => { syncToTime(line.startMs); if (transcriptQuery.trim()) setMatchCursor(matchingLines.indexOf(index)); }}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={transcriptQuery} /></p>{line.originalText && showTranscriptOriginal(line, transcriptQuery, bilingual) ? <p className="transcript-original"><HighlightedText text={line.originalText} query={transcriptQuery} /></p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>; }) : <div className="transcript-empty">{t.noSpeech}</div>}</div>
+    <TranscriptRows cues={displayCues} language={language} query={transcriptQuery} bilingual={bilingual}
+      matches={matchingLineSet} currentMatch={matchingLines[matchCursor]} activeKey={activeCueIndexes.join(",")}
+      refs={transcriptRefs} onSelect={selectCue} />
     <SubtitleToolbar language={language} subtitleLanguage={subtitleLanguage} translationTarget={translationTarget} translationFailed={Boolean(subtitleError)} onApplyTranslation={applySubtitleTranslation} bilingual={bilingual} translating={translating} canExport={displayCues.length > 0} onLanguageChange={changeSubtitleLanguage} onBilingualChange={setBilingual} onExportSrt={() => exportNotes("srt")} onExportVtt={() => exportNotes("vtt")} />
     {subtitleError && <p className="subtitle-inline-error" role="alert">{subtitleError}</p>}
     <div className="panel-note"><Glyph name="link" size={14} />{job.visibility === "legacy-link" ? (language === "zh" ? "旧版回看链接 · 请谨慎转发" : "Legacy replay link · share with care") : t.remaining}</div>
@@ -1567,6 +1576,32 @@ function ResultView({ job, onRestart, onDelete, language, byok, onSubtitleStatus
   {previewFrame && <FramePreview frame={previewFrame} onClose={() => setPreviewFrame(null)} onPlay={() => { syncToTime(previewFrame.atMs, true); setPreviewFrame(null); }} onPrevious={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index - 1 + result.frames.length) % result.frames.length]); }} onNext={() => { const index = result.frames.findIndex((frame) => frame.url === previewFrame.url); setPreviewFrame(result.frames[(index + 1) % result.frames.length]); }} language={language} />}
   </section>;
 }
+
+type TranscriptRowsProps = {
+  cues: SubtitleCue[]; language: Language; query: string; bilingual: boolean;
+  matches: Set<number>; currentMatch: number | undefined; activeKey: string;
+  refs: RefObject<Map<number, HTMLButtonElement>>; onSelect: (line: SubtitleCue, index: number) => void;
+};
+const TranscriptRows = memo(function TranscriptRows({ cues, language, query, bilingual, matches, currentMatch, activeKey, refs, onSelect }: TranscriptRowsProps) {
+  const activeIndexes = new Set(activeKey.split(",").filter(Boolean).map(Number));
+  const filtered = query.trim().length > 0;
+  return <div className="transcript-list">{cues.length ? cues.map((line, index) => {
+    if (filtered && !matches.has(index)) return null;
+    return <TranscriptRow key={`${line.startMs}-${index}`} line={line} index={index} language={language}
+      query={query} bilingual={bilingual} active={activeIndexes.has(index)}
+      currentMatch={filtered && currentMatch === index} refs={refs} onSelect={onSelect} />;
+  }) : <div className="transcript-empty">{copy[language].noSpeech}</div>}</div>;
+});
+const TranscriptRow = memo(function TranscriptRow({ line, index, language, query, bilingual, active, currentMatch, refs, onSelect }: Pick<TranscriptRowsProps, "language" | "query" | "bilingual" | "refs" | "onSelect"> & {
+  line: SubtitleCue; index: number; active: boolean; currentMatch: boolean;
+}) {
+  const t = copy[language];
+  const speaker = line.speaker != null && String(line.speaker).trim() ? `${t.speaker} ${line.speaker}` : t.voice;
+  return <button ref={(element) => { if (element) refs.current.set(index, element); else refs.current.delete(index); }}
+    type="button" className={`transcript-line ${active ? "active" : ""} ${currentMatch ? "search-current" : ""}`}
+    aria-pressed={active} onClick={() => onSelect(line, index)}><span className="line-rail"><strong>{formatTime(line.startMs)}</strong><i>{formatTime(line.endMs)}</i></span><span className="line-body"><small><i />{speaker}</small><p><HighlightedText text={line.text} query={query} /></p>{line.originalText && showTranscriptOriginal(line, query, bilingual) ? <p className="transcript-original"><HighlightedText text={line.originalText} query={query} /></p> : null}<em><Glyph name="play" size={11} />{t.playFrom} {formatTime(line.startMs)}</em></span></button>;
+});
+
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
   const term = query.trim();
