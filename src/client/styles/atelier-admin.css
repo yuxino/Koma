@@ -10,6 +10,7 @@
   --quiet: #f4f5f1;
   --accent-deep: #494c45;
   --danger: #ab332e;
+  --danger-soft: #fff0ee;
   --ok: #226849;
   --width: min(1160px, 90vw);
   --header-height: 76px;
@@ -33,7 +34,7 @@
 }
 .admin-shell :is(input, select) {
   color: var(--ink);
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   font-size: 14px;
@@ -109,6 +110,8 @@
 .admin-shell .site-header nav a {
   display: flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   color: var(--ink-2);
   text-decoration: none;
@@ -176,14 +179,14 @@
 .admin-filters { flex-shrink: 0; gap: 2px; border-radius: 13px; padding: 3px; background: #eeefeb; }
 .admin-filters button {
   flex: 1 0 auto;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 10px;
   border: 0;
   color: var(--ink-2);
   background: transparent;
   border-radius: 10px;
   font-weight: 550;
-  transition: background .16s, color .16s;
+  white-space: nowrap;
 }
 .admin-filters button span { margin-left: 4px; font-size: 13px; }
 .admin-filters button:hover { background: #e3e4df; }
@@ -191,10 +194,31 @@
 .admin-search { position: relative; flex: 1; max-width: 370px; min-width: 0; }
 .admin-filters + .admin-search { margin-left: auto; }
 .admin-search .koma-icon { position: absolute; left: 13px; color: var(--muted); pointer-events: none; }
-.admin-search input { padding-left: 39px; }
+.admin-search input { width: 100%; padding-inline: 39px 10px; }
 .admin-toolbar select { width: min(18%, 176px); text-overflow: ellipsis; }
 
-/* Tables */
+/* A compact working list. Keep the title, state and current step legible together. */
+.admin-context, .admin-context :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.admin-context { margin: -8px 0 6px; color: var(--ink-2); }
+.admin-context :is(a, button) {
+  border: none;
+  padding: 0;
+  background: transparent;
+  text-decoration: none;
+  font-weight: 550;
+  color: var(--ink);
+}
+.admin-context :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.admin-context button { margin-inline-start: auto; }
+.admin-heading h1:focus { outline: none; }
+.admin-shell :is(button, input, select, a) { scroll-margin-block: 104px; }
+
 .job-table-wrap {
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -207,11 +231,11 @@
 .job-table td { border-top: 1px solid var(--line); }
 .job-table :is(td, th):first-child { padding-left: 22px; }
 .job-table :is(td, th):last-child:not(.empty-cell) { text-align: right; padding-right: 22px; }
-.admin-job-table th:first-child { width: 27%; }
-.admin-job-table th:nth-child(2) { width: 16%; }
-.admin-job-table th:nth-child(3) { width: 15%; }
-.admin-job-table th:nth-child(4) { width: 17%; }
-.admin-job-table th:last-child { width: 25%; }
+.admin-job-table th:first-child { width: 26%; }
+.admin-job-table th:nth-child(2) { width: 21%; }
+.admin-job-table th:nth-child(3) { width: 16%; }
+.admin-job-table th:nth-child(4) { width: 15%; }
+.admin-job-table th:last-child { width: 22%; }
 .admin-shell :is(.job-table, .admin-player-owner, .job-provider-snapshot, .admin-source, .job-artifact-list) small {
   display: block;
   font-size: 13px;
@@ -220,14 +244,29 @@
   color: var(--muted);
   font-weight: 400;
 }
-.admin-shell .job-table .failure { color: var(--danger); }
-.job-title, .admin-user-cell, .admin-owner-cell, .admin-player-owner {
+.admin-shell .job-state .failure { display: block; color: var(--danger); font-size: 13px; }
+.job-state strong { display: flex; align-items: baseline; gap: 7px; }
+.job-progress { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px; color: var(--ink-2); font-size: 13px; }
+.job-progress progress { width: 100%; min-width: 0; height: 6px; grid-column: 1 / -1; accent-color: var(--accent-deep); }
+.admin-shell .job-table .job-state .failure, .job-title strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.job-table tbody tr:focus-within { background-color: var(--quiet); }
+.admin-user-cell, .admin-owner-cell, .admin-player-owner {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.job-title { align-items: flex-start; }
+.job-title { min-width: 0; overflow-wrap: anywhere; }
+.admin-shell .job-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .job-title strong { font-size: 15px; }
 .status-dot {
   display: inline-block;
@@ -250,6 +289,7 @@
   border-radius: 8px;
 }
 .admin-shell .job-actions .secondary-button:is(:hover, [aria-expanded=true]):not(:disabled) { background: #e8e9e4; }
+.admin-shell .job-actions .danger-button { margin-inline-start: 8px; }
 .admin-shell .job-actions .danger-button:hover { background: var(--danger-soft); }
 .user-table tbody tr:not(:has(.empty-cell)) { cursor: pointer; }
 .user-table tbody tr:not(:has(.empty-cell)):hover,
@@ -315,7 +355,20 @@
 }
 .admin-shell .job-detail-header h2 { margin-block: 4px; }
 .job-detail-body { overflow: auto; overscroll-behavior: contain; padding: 20px var(--pad) var(--pad); }
-.admin-player-owner { margin-bottom: 16px; }
+.admin-detail-state { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.admin-detail-state .job-state { flex: 1 0 min(100%, 240px); }
+.admin-detail-state .job-progress { max-width: 300px; }
+.admin-player-owner { max-width: 100%; }
+.admin-shell .admin-confirm { width: min(440px, 92vw); overflow-y: auto; }
+.admin-confirm article { padding: clamp(18px, 5vw, 28px); }
+.admin-confirm dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 16px 0; }
+.admin-confirm dt { color: var(--ink-2); }
+.admin-confirm dd { margin: 0; overflow-wrap: anywhere; }
+.admin-confirm #confirm-body { margin-block: 14px 20px; }
+.admin-confirm #confirm-body strong { display: block; color: var(--danger); margin-bottom: 4px; }
+.admin-confirm footer { display: flex; justify-content: flex-end; gap: 10px; }
+.admin-shell .admin-confirm .danger-button { border: 1px solid currentColor; padding-inline: 16px; }
+.admin-shell .admin-confirm .danger-button:disabled { opacity: .65; cursor: wait; }
 .job-detail-meta, .job-result-stats, .job-provider-snapshot {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -349,19 +402,18 @@
   .admin-shell { --width: calc(100% - 48px); }
   .admin-shell .header-inner { gap: 18px; }
   .admin-shell .site-header nav { gap: 18px; }
-  .admin-filters button { padding-inline: 10px; }
-  .admin-job-table th:first-child { width: 25%; }
-  .admin-job-table th:last-child { width: 27%; }
+  .admin-toolbar { flex-wrap: wrap; }
+  .admin-search { max-width: none; }
+  .admin-filters { width: 100%; }
+  .admin-toolbar select { width: min(34%, 230px); }
+  .admin-job-table th:first-child { width: 23%; }
+  .admin-job-table th:last-child { width: 25%; }
 }
 @media (max-width: 950px) {
   .admin-shell .header-inner { flex-wrap: wrap; gap: 0 10px; }
   .admin-shell .site-header nav { order: 1; width: 100%; }
   .admin-shell .header-inner:has(nav) { padding-top: 10px; }
   .admin-shell .admin-brand > span { display: none; }
-  .admin-toolbar { flex-wrap: wrap; }
-  .admin-search { max-width: none; }
-  .admin-toolbar select { width: min(34%, 230px); }
-  .admin-filters { width: 100%; }
   .job-table, .job-table tbody { display: block; }
   .job-table thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
   .job-table tbody tr { display: grid; grid-template-columns: 1fr 1fr; padding: 18px 20px; gap: 14px; }
@@ -377,10 +429,12 @@
   }
   .job-table tbody td:first-child, .job-table tbody td:last-child { grid-column: 1 / -1; }
   .job-table tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
-  .admin-job-table tbody tr { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .admin-job-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .admin-job-table .job-title { width: 100%; }
+  .admin-shell :is(button, input, select, a) { scroll-margin-block: 128px; }
   .job-table tbody .empty-cell:first-child { text-align: center; padding: 18px; }
   .job-actions { width: 100%; display: flex; justify-content: flex-start; }
-  .job-actions .danger-button { margin-left: auto; }
+  .admin-shell .job-actions .danger-button { margin-inline-start: auto; }
   .job-actions .secondary-button { background: var(--quiet); }
   .provider-grid { gap: 16px; }
   .provider-card legend { float: none; font-size: 18px; }
@@ -401,7 +455,8 @@
   .admin-heading { align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
   .admin-heading > div:first-child { flex: 1 0 60%; }
   .admin-toolbar { gap: 10px; }
-  .admin-filters button { font-size: 13px; min-height: 44px; padding: 4px; flex: 1; line-height: 1.25; }
+  .admin-filters { flex-wrap: wrap; }
+  .admin-filters button { font-size: 13px; padding: 5px 3px; flex: 1 0 auto; line-height: 1.25; }
   .admin-filters button span { display: block; margin: 4px 0 0; }
   .admin-toolbar select { width: 100%; }
   .admin-search { flex: 1 0 100%; }
@@ -409,7 +464,8 @@
   .admin-job-table tbody tr { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .admin-job-table tbody td:nth-child(2) { grid-column: 1 / -1; }
   .admin-job-table tbody td:nth-child(2)::before { display: none; }
-  .admin-owner-cell small { display: inline; }
+  .admin-owner-cell { gap: 6px; }
+  .admin-detail-state { align-items: flex-start; }
   .admin-source { text-align: left; }
   .provider-grid { grid-template-columns: minmax(0, 1fr); }
   .provider-actions { flex-wrap: wrap; gap: 10px; }
@@ -488,16 +544,24 @@
   .admin-shell .header-actions { gap: 1px; }
   .admin-shell .admin-source { flex: 1 1 96px; font-size: 13px; text-align: right; }
   .admin-shell .admin-heading:has(.admin-source) > div:first-child { flex: 1 1 46%; }
-  .admin-shell .provider-actions { gap: 5px 10px; }
+  .admin-shell .provider-actions { gap: 5px 10px; position: static; }
+  .admin-shell .site-header { position: static; }
+  .admin-shell :is(button, input, select, a) { scroll-margin-block: 12px; }
   .admin-shell .provider-actions button { min-height: 48px; }
   .admin-shell .provider-actions span { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .admin-filters:lang(en) button { flex-basis: 28%; }
+  .admin-shell .back-link { display: none; }
+  .admin-shell .job-actions :is(a, button) { padding-inline: 6px; }
+  .admin-shell .admin-error { flex-wrap: wrap; }
 }
 @media (max-width: 360px) {
   .admin-shell .header-inner { column-gap: 4px; }
   .admin-shell .header-actions > .header-button:first-child { padding-inline: 3px; gap: 3px; }
   .admin-shell .admin-brand { gap: 4px; }
 }
-@media (max-height: 480px) {
+@media (max-height: 540px) {
   .admin-shell .admin-login > img { float: right; margin: 0 0 6px 10px; }
   .admin-shell .admin-login label { clear: both; }
   .admin-shell .provider-actions { position: static; }

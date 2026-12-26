@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminPage, groupAdminJobs, avatarInitial, classifyVideoProbe, filterAdminJobs, filterAdminUsers, ownerLabel, type AdminJobRecord, type AdminUser } from "./admin-dashboard.js";
+import { sameDeleteTarget, diagnosticText, jobOwners, jobProgress, adminPage, groupAdminJobs, avatarInitial, classifyVideoProbe, filterAdminJobs, filterAdminUsers, ownerLabel, type AdminJobRecord, type AdminUser } from "./admin-dashboard.js";
 
 const users: AdminUser[] = [
   { id: "1", login: "mimi", name: "Mimi", avatarUrl: "https://example.com/a.png", updatedAt: 1, jobCount: 2, activeJobCount: 0, failedJobCount: 0, videoCount: 2, lastJobAt: 2, lastActiveAt: 2, hasActiveSession: true },
@@ -55,4 +55,54 @@ describe("admin navigation and status filters", () => {
     expect(groupAdminJobs([asrJob], "whisper", null).done).toEqual([asrJob]);
     expect(groupAdminJobs(jobs, "GPT", null).failed).toEqual([jobs[1]]);
   });
+});
+
+describe("admin triage", () => {
+  it("counts queued and processing independently inside the same owner and query", () => {
+    const pair = ["processing", "queued"].map((status) => ({ ...jobs[0], status, stage: "transcribing" }));
+    const grouped = groupAdminJobs([...pair, jobs[2]], "transcrib", "1");
+    expect(grouped.processing).toEqual([pair[0]]);
+    expect(grouped.queued).toEqual([pair[1]]);
+    expect(grouped.active).toEqual(pair);
+    expect(grouped.failed).toHaveLength(0);
+  });
+
+  it("can find translated labels without broadening the account scope", () => {
+    const state = (job: AdminJobRecord) => job.status === "failed" ? "服务重启" : "";
+    expect(groupAdminJobs(jobs, "服务重启", "1", state).failed).toEqual([jobs[1]]);
+    expect(groupAdminJobs(jobs, "服务重启", "unowned", state).all).toEqual([]);
+  });
+
+  it("keeps the selected account visible even when no recent jobs belong to it", () => {
+    expect(jobOwners(jobs, users[1]).map((user) => user.id)).toEqual(["2", "1"]);
+    expect(jobOwners(jobs, users[0])).toHaveLength(1);
+    expect(jobOwners([], null)).toEqual([]);
+  });
+
+  it("only describes a known stage when the job is running", () => {
+    expect(jobProgress("processing", "transcribing", 43, "en")).toEqual({ stage: "Transcribing", percent: 43 });
+    expect(jobProgress("processing", "transcribing", 0, "zh")).toEqual({ stage: "语音转写", percent: 0 });
+    expect(jobProgress("processing", "unknown", NaN, "en")).toEqual({ stage: null, percent: null });
+    expect(jobProgress("processing", "__proto__", 101, "en")).toEqual({ stage: null, percent: null });
+    for (const status of ["queued", "done", "failed"]) expect(jobProgress(status, status, 100, "en")).toBeNull();
+  });
+
+  it("omits private upstream diagnostics while retaining concise failure reasons", () => {
+    for (const message of ["GET https://invalid.test/?x=1", "Bearer sample", "Cookie: value", "API_KEY: value",
+      "secret: sample", "JSON { raw }", "Error\n at line", "read /private/file", "sk-example", "a".repeat(36)]) {
+      expect(diagnosticText(message)).toBe("");
+    }
+    expect(diagnosticText("  服务重启中断了这次分析。 ")).toBe("服务重启中断了这次分析。");
+    expect(diagnosticText(null)).toBe("");
+  });
+});
+
+it("requires a fresh confirmation when a task disappears, moves or changes state", () => {
+  const job = jobs[0];
+  expect(sameDeleteTarget(job, { ...job })).toBe(true);
+  expect(sameDeleteTarget(job, undefined)).toBe(false);
+  expect(sameDeleteTarget(job, { ...job, id: "other" })).toBe(false);
+  expect(sameDeleteTarget(job, { ...job, owner: users[1] })).toBe(false);
+  expect(sameDeleteTarget(job, { ...job, status: "processing" })).toBe(false);
+  expect(sameDeleteTarget(job, { ...job, title: "New title" })).toBe(false);
 });
