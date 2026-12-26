@@ -615,6 +615,9 @@
 }
 /* On narrow signed-in screens the repository link must not cover the brand.
    Its accessible label still carries the star count; public and wider headers keep it visible. */
+@media (min-width: 390px) and (max-width: 410px) {
+  .app-shell.companion-ui.workspace-ui .site-header .header-actions { gap: 1px; }
+}
 @media (max-width: 389px) {
   .app-shell.companion-ui.workspace-ui .site-header:has(.workspace-nav) {
     .brand-lockup { gap: 5px; }
