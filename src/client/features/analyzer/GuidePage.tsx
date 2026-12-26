@@ -2,7 +2,7 @@ import { PublicFooter } from "./PublicFooter.js";
 import { PublicHeader } from "./PublicHeader.js";
 import { Icon } from "../../shared/Icon.js";
 import { copyFor } from "../../shared/public-copy.js";
-import { publicPath, type PublicLanguage } from "../../shared/public-site.js";
+import { REPOSITORY_URL, publicPath, type PublicLanguage } from "../../shared/public-site.js";
 
 const stepIds = ["sign-in", "choose-source", "describe-result", "review-result", "find-and-export"] as const;
 type GuideFigure = "upload" | "result" | "library";
@@ -71,7 +71,9 @@ export default function GuidePage({ language }: { language: PublicLanguage }) {
           </section>
           <section id="limits" className="guide-step">
             <h2>{copy.guideNotesTitle}</h2>
+            <p>{copy.limitsText}</p>
             <ul>{copy.guideNotes.map(note => <li key={note}>{note}</li>)}</ul>
+            <a href={REPOSITORY_URL + "/blob/main/docs/CONFIGURATION" + (zh ? ".zh-CN" : "") + ".md"}>{zh ? "自托管配置指南 · 语音与视觉服务" : "Self-hosting guide for speech and vision services"}</a>
           </section>
           <section id="faq" className="guide-step guide-faq">
             <h2>{copy.faqTitle}</h2>

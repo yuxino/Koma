@@ -59,7 +59,7 @@ describe("public product metadata", () => {
   it("publishes crawler files with current repository links and public URLs", () => {
     const sitemap = sitemapXml();
     for (const path of ["/", "/zh/", "/guide/", "/zh/guide/"]) expect(sitemap).toContain(`<loc>https://koma.yuxino.cn${path}</loc>`);
-    expect(sitemap).toContain("<lastmod>2026-12-24</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-26</lastmod>");
     expect(llmsTxt()).toContain("https://github.com/yuxino/Koma");
     expect(llmsTxt()).not.toContain("yuxino-labs/koma");
     expect(llmsFullTxt()).toContain(copyFor("zh").faq[0].answer);

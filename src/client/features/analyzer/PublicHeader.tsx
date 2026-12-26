@@ -29,11 +29,12 @@ export function PublicHeader({ language, guide = false }: { language: PublicLang
       <div className="koma-tools">
         <ThemeToggle language={language} />
         <details className="language-picker" name="public-navigation">
-          <summary aria-label={zh ? "选择语言" : "Choose language"}>
+          <summary aria-label={zh ? "选择语言，当前为简体中文" : "Choose language, currently English"}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true">
               <circle cx="12" cy="12" r="9.5" /><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/>
             </svg>
             <span>{zh ? "简体中文" : "English"}</span>
+            <span className="compact-locale">{zh ? "中文" : "EN"}</span>
             <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.35" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>
           </summary>
           <LocalePostcard current={language} panel="language-menu" staticAlternative={guide ? (zh ? "en" : "zh") : undefined}>
