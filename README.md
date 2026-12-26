@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/brand/product-icon.png" width="96" height="96" alt="Koma">
+  <a href="https://github.com/yuxino/Koma/blob/main/docs/brand/product-icon.png"><img src="https://cdn.jsdelivr.net/gh/yuxino/Koma@main/docs/brand/product-icon.png" width="96" height="96" alt="Koma"></a>
   <h1>Koma</h1>
   <p>Summarize videos, search subtitles, and jump back to the source.</p>
   <p><a href="https://koma.yuxino.cn/">Try online</a> · <a href="#quick-start">Self-host</a> · <a href="https://github.com/yuxino/Koma/issues">Report an issue</a></p>
