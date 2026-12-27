@@ -78,11 +78,49 @@ async function check(browser, width) {
   assert.equal(await video.evaluate(v => v.paused && v.currentTime), paused);
   assert.ok(Math.abs(await position() - pausedTop) < 2);
   assert.equal(await page.locator("#sample-caption-query").inputValue(), "电车");
+  if (width === 320) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator(".sample-summary button").tap();
+    await page.waitForFunction(() => {
+      const media = document.querySelector("#sample video");
+      return media.paused && !media.seeking && media.currentTime === 8;
+    });
+    let endingTop = await position();
+    for (const [lang, label] of [["en", "English"], ["zh-CN", "简体中文"]]) {
+      await page.locator(".language-picker summary").tap();
+      await page.locator('.language-menu a[lang="' + lang + '"]').tap();
+      await feedback(lang === "en" ? "en" : "zh", label);
+      const caption = page.locator('.sample-lines [aria-pressed="true"]');
+      assert.match(await caption.innerText(), /00:08/);
+      const line = await caption.boundingBox();
+      const notice = await page.locator(".locale-arrival").boundingBox();
+      assert.ok(line.y >= 0 && line.y + line.height <= 640);
+      assert.ok(line.y + line.height <= notice.y || notice.y + notice.height <= line.y);
+      assert.ok(Math.abs(await position() - endingTop) < 2);
+      assert.equal(await video.evaluate(v => v.paused && v.currentTime), 8);
+      if (lang === "en") {
+        // Recreate a reader manually parking the active line just above the bottom.
+        await page.evaluate(bottom => window.scrollBy(0, bottom - innerHeight + 8), line.y + line.height);
+        endingTop = await position();
+      }
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width, height: 800 });
+  }
   await checkHistory(page, width, "zh-CN", "en");
   await checkHistory(page, width, "en", "zh-CN");
   await page.goto(origin + "/guide/");
   await count.getByText("0", { exact: true }).waitFor();
   assert.equal(requests, 1);
+  // Exercise navigation feedback with real PerformanceNavigationTiming. The
+  // mocked clock below replaces performance and cannot report navigation type.
+  await page.locator(".language-picker summary").tap();
+  await page.locator('.language-menu a[lang="zh-CN"]').tap();
+  await page.waitForURL(origin + "/zh/guide/");
+  await feedback("zh", "简体中文");
+  await page.goBack();
+  await page.waitForURL(origin + "/guide/");
   await page.clock.install();
   await page.reload();
   const wake = () => page.evaluate(() => {
@@ -101,7 +139,6 @@ async function check(browser, width) {
   await page.locator(".language-picker summary").tap();
   await page.locator('.language-menu a[lang="zh-CN"]').tap();
   await page.waitForURL(origin + "/zh/guide/");
-  await feedback("zh", "简体中文");
   await page.goBack();
   await page.waitForURL(origin + "/guide/");
   await page.reload();

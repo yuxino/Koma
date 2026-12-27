@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PublicFooter } from "./PublicFooter.js";
-import { PublicSample } from "./PublicSample.js";
+import { PublicSample, sampleKeyword } from "./PublicSample.js";
 import { Icon } from "../../shared/Icon.js";
 import { copyFor } from "../../shared/public-copy.js";
 import { publicPath, REPOSITORY_URL } from "../../shared/public-site.js";
@@ -33,8 +33,7 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
         <h1 id="welcome-title" aria-label={copy.h1}>{copy.h1.slice(0, split)}<br /><em>{copy.h1.slice(split).trim()}</em></h1>
         <p className="family-lead">{copy.description}</p>
         <div className="family-actions">
-          {signInAvailable && <a className="family-primary" href={loginUrl}><GithubMark />{copy.login}</a>}
-          <a href="#sample" className={signInAvailable ? "koma-try" : "family-primary"}
+          <a href="#sample" className="family-primary"
             onClick={event => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !example.current) return;
               event.preventDefault();
@@ -42,8 +41,9 @@ export function WelcomeScreen({ language, enabled, unavailable, expired, error, 
               if (window.location.pathname === publicPath(language)) window.history.replaceState(window.history.state, "", "#sample");
               example.current.trySearch();
             }}>
-            <Icon name="search" size={18} />{copy.sampleCta}
+            <Icon name="search" size={18} />{copy.sampleCta}<span className="sample-keyword">{sampleKeyword(language)}</span>
           </a>
+          {signInAvailable && <a className="koma-try" href={loginUrl}><GithubMark />{copy.login}</a>}
         </div>
         <p className="family-meta">{signInAvailable ? copy.loginNote : <>{copy.loginUnavailable} <button type="button" onClick={onRefresh}>{copy.checkAgain}<Icon name="refresh" size={14} /></button></>}</p>
         {(expired || callbackError || error) && <div className="welcome-error" role="alert">{(expired || authError === "expired") ? copy.sessionExpired : authError === "unavailable" ? copy.authUnavailable : callbackError ? copy.authIncomplete : error}</div>}

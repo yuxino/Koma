@@ -634,7 +634,9 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
-  const [error, setError] = useState("");
+  // Validation can outlive the selected locale, even when the rejected file is gone.
+  const [errorMessage, setError] = useState<string | Record<Language, string>>("");
+  const error = typeof errorMessage === "string" ? errorMessage : errorMessage[language];
   const [sourceIssue, setSourceIssue] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -983,10 +985,13 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
     } catch (submitError) {
       if (!isCurrent()) return;
       const message = submitError instanceof Error ? submitError.message : String(submitError);
-      const clientMessage = message === t.missingFile || message === t.missingUrl || message === t.invalidSchema || message === t.requestTooLong;
+      const clientKey = (["missingFile", "missingUrl", "invalidSchema", "requestTooLong"] as const)
+        .find(key => message === t[key]);
       const sourceFailure = message === t.missingFile || message === t.missingUrl || submitError instanceof VideoInputError;
       setSourceIssue(sourceFailure);
-      setError(clientMessage ? message : translateServerError(message, language));
+      if (clientKey) setError({ en: copy.en[clientKey], zh: copy.zh[clientKey] });
+      else if (submitError instanceof VideoInputError) setError({ en: translateServerError(message, "en"), zh: message });
+      else setError(translateServerError(message, language));
       if (message === t.missingUrl || submitError instanceof VideoInputError) urlInputRef.current?.focus({ preventScroll: true });
       if (message === t.missingFile) dropZoneRef.current?.focus({ preventScroll: true });
       window.requestAnimationFrame(() => {
@@ -1124,12 +1129,18 @@ function App({ initialLanguage }: { initialLanguage?: Language } = {}) {
   }, [job, mode]);
   // 点 Logo 回到首页只离开当前视图；永久任务继续处理并保留。
   function goHome() { changeView("analysis"); }
-  function sourceFileValidation(nextFile: File, duration?: number | null): string {
+  function sourceFileValidation(nextFile: File, duration?: number | null): "" | Record<Language, string> {
     const maxBytes = serviceInfo?.limits?.maxUploadBytes;
     const maxSeconds = serviceInfo?.limits?.maxDurationSeconds;
-    if (nextFile.size <= 0) return language === "zh" ? "这个文件为空，请选择一个视频。" : "This file is empty. Choose a video.";
-    if (maxBytes && nextFile.size > maxBytes) return language === "zh" ? `文件超过 ${maxMegabytes} MB 上传限制，请选择较小的视频。` : `File exceeds the ${maxMegabytes} MB limit. Choose a smaller video.`;
-    if (maxSeconds && typeof duration === "number" && Number.isFinite(duration) && duration > maxSeconds + 0.05) return language === "zh" ? `视频超过 ${maxMinutes} 分钟限制，请先剪短视频。` : `Video exceeds the ${maxMinutes} minute limit. Choose a shorter video.`;
+    if (nextFile.size <= 0) return { zh: "这个文件为空，请选择一个视频。", en: "This file is empty. Choose a video." };
+    if (maxBytes && nextFile.size > maxBytes) return {
+      zh: `文件超过 ${maxMegabytes} MB 上传限制，请选择较小的视频。`,
+      en: `File exceeds the ${maxMegabytes} MB limit. Choose a smaller video.`
+    };
+    if (maxSeconds && typeof duration === "number" && Number.isFinite(duration) && duration > maxSeconds + 0.05) return {
+      zh: `视频超过 ${maxMinutes} 分钟限制，请先剪短视频。`,
+      en: `Video exceeds the ${maxMinutes} minute limit. Choose a shorter video.`
+    };
     return "";
   }
   function selectFile(nextFile: File | undefined) {

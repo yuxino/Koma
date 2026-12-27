@@ -17,6 +17,9 @@ const sampleCopy = {
     placeholder: "Search captions", keyword: "train", clear: "Clear search",
     noMatches: "No matches. Try “train”.",
     export: "Download sample SRT", loading: "Video unavailable. You can still search and export the captions.",
+    summary: "Handwritten summary · No model call",
+    finding: "After a train passes along the coast, the film closes on a sunset by the lighthouse.",
+    verify: "Watch the ending",
     chapters: ["Shore", "Railway", "Sunset"]
   },
   zh: {
@@ -24,9 +27,14 @@ const sampleCopy = {
     placeholder: "搜索字幕", keyword: "电车", clear: "清空搜索",
     noMatches: "没找到。试试「电车」。",
     export: "下载示例 SRT", loading: "视频暂时不可用。仍可搜索和导出示例字幕。",
+    summary: "手写摘要示例 · 不调用模型",
+    finding: "沿海电车驶过后，镜头从铁道转向灯塔，以海上日落收尾。",
+    verify: "核对结尾",
     chapters: ["海边", "铁道", "日落"]
   }
 } as const;
+
+export function sampleKeyword(language: Language) { return sampleCopy[language].keyword; }
 
 export function timeLabel(seconds: number): string {
   return "00:" + String(seconds).padStart(2, "0");
@@ -55,12 +63,17 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
   // Preserve any text the visitor already entered before hydration.
   useEffect(() => {
     if (searchInput.current?.value) setQuery(searchInput.current.value);
-    else if (window.location.hash === "#sample") trySearch();
+    else if (window.location.hash === "#sample") trySearch(true);
     setInteractive(true);
   }, []);
   const [active, setActive] = useState<number>(0);
+  const [jump, setJump] = useState<{ seconds: number; revision: number } | null>(null);
   const player = useRef<SamplePlayback>(null);
   const matches = matchingSampleLines(language, query);
+  const chapter = sampleLines.findIndex(line => line.seconds === active);
+  useEffect(() => {
+    if (jump && active !== jump.seconds) setJump(null);
+  }, [active, jump]);
   function highlight(text: string) {
     const term = query.trim();
     if (!term) return text;
@@ -69,15 +82,21 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     return <>{text.slice(0,index)}<mark>{text.slice(index,index+term.length)}</mark>{text.slice(index+term.length)}</>;
   }
   function seek(seconds: number) {
+    setJump(previous => ({ seconds, revision: (previous?.revision ?? 0) + 1 }));
     setActive(seconds);
     player.current?.pauseAt(seconds);
   }
-  function trySearch() {
+  function trySearch(direct = false) {
     setSearch(null);
     const match = matchingSampleLines(language, copy.keyword)[0];
     if (match) seek(match.seconds);
+    revealEvidence(direct);
+  }
+  function revealEvidence(direct = false) {
     requestAnimationFrame(() => {
-      sample.current?.scrollIntoView({ block: "nearest" });
+      // A deep link opens on the matching frame, below the sticky navigation.
+      if (direct) sample.current?.querySelector(".sample-monitor")?.scrollIntoView({ block: "start" });
+      else sample.current?.scrollIntoView({ block: "nearest" });
       sample.current?.querySelector<HTMLButtonElement>('.sample-lines [aria-pressed="true"]')?.focus({ preventScroll: true });
     });
   }
@@ -105,8 +124,22 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>
     </header>
-    <SamplePlayer ref={player} language={language} interactive={interactive} title={copy.title}
-      lines={sampleLines} failure={copy.loading} onChapter={setActive} />
+    <div className="sample-summary">
+      <strong>{copy.summary}</strong>
+      <p>{copy.finding}</p>
+      <button type="button" disabled={!interactive} onClick={() => {
+        setQuery("");
+        seek(sampleLines[2].seconds);
+        revealEvidence();
+      }}><Icon name="arrow-up-right" size={16} />{copy.verify} · {timeLabel(sampleLines[2].seconds)}</button>
+    </div>
+    <div className="sample-monitor">
+      <SamplePlayer ref={player} language={language} interactive={interactive} title={copy.title}
+        lines={sampleLines} failure={copy.loading} onChapter={setActive} />
+      {jump?.seconds === active && <div key={jump.revision} className="sample-locator" aria-hidden="true">
+        <span>{timeLabel(active)} · {copy.chapters[chapter]}</span>
+      </div>}
+    </div>
     <div className="sample-tools">
       <label className="sample-search">
         <Icon name="search" size={16} />
@@ -122,6 +155,17 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       <span role="status" className="sample-count">{query && matches.length > 0 && (language === "zh" ? `${matches.length} 条` : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`)}</span>
       {query && <button type="button" disabled={!interactive} aria-label={copy.clear} onClick={clearSearch}><Icon name="close" size={18} /></button>}
       <button type="button" disabled={!interactive} className="sample-export" aria-label={copy.export} title={copy.export} onClick={exportSample}><Icon name="download" size={15} />SRT</button>
+    </div>
+    <div className="sample-reel" role="group" aria-label={language === "zh" ? "按画面定位" : "Jump to a scene"}>
+      {sampleLines.map((line, index) => <button key={line.seconds} type="button" disabled={!interactive}
+        aria-pressed={active === line.seconds} aria-label={timeLabel(line.seconds) + " · " + copy.chapters[index]}
+        onClick={() => {
+          if (!matches.includes(line)) setQuery("");
+          seek(line.seconds);
+        }}>
+        <span aria-hidden="true"><time>{timeLabel(line.seconds)}</time>{copy.chapters[index]}</span>
+      </button>)}
+      <i aria-hidden="true" style={{ transform: `translateX(${chapter * 100}%)` }} />
     </div>
     <div className="sample-lines" data-filtered={Boolean(query.trim())}>
       {matches.map(line => <button type="button" disabled={!interactive} key={line.seconds}

@@ -6,10 +6,41 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const jobId="a".repeat(32);
 const mime={".html":"text/html",".js":"application/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".mp4":"video/mp4"};
 function serve(req,res){const pathname=new URL(req.url,"http://localhost").pathname,file=path.resolve(dist,"."+pathname);if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}res.setHeader("Content-Type",mime[path.extname(file)]||"application/octet-stream");fs.createReadStream(file).pipe(res)}
+// Use only local validation. No upload or URL analysis request is needed.
+async function checkSourceLanguage(page, language) {
+  const submit = page.locator('.capture-foot [type="submit"]');
+  const field = page.locator('input[type="file"]');
+  const alert = page.locator('#analysis-form-error');
+  const toggle = page.locator('.language-button').first();
+  const zh = language === "zh";
+  async function checkBoth() {
+    await alert.waitFor();
+    const original = await alert.innerText();
+    assert.equal(/[一-龥]/.test(original), zh);
+    await toggle.click();
+    assert.equal(/[一-龥]/.test(await alert.innerText()), !zh);
+    await toggle.click();
+    assert.equal(await alert.innerText(), original);
+  }
+  await submit.click();
+  await checkBoth();
+  for (const size of [0, 1024 * 1024 + 1]) {
+    await field.setInputFiles({ name: "sample.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(size) });
+    await checkBoth();
+  }
+  await page.locator('.mode-switch button').nth(1).click();
+  await submit.click();
+  await checkBoth();
+  await page.locator('.url-field input').fill('https://example.invalid/share');
+  await submit.click();
+  await checkBoth();
+}
+
 (async()=>{const server=http.createServer(serve);await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
 const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});try{for(const width of [320,360,375,390,640,1440])for(const lang of ["zh","en"])for(const mode of(width===1440?["light"]:["light","dark"])){const context=await b.newContext({viewport:{width,height:width===320?640:width===390?844:900},locale:lang==="zh"?"zh-CN":"en-US",colorScheme:mode});const p=await context.newPage();const errors=[],external=[];
 await p.route("**/*",async r=>{const u=r.request().url();if(/^https:\/\/(api\.github\.com|img\.shields\.io)\//.test(u))external.push(new URL(u).origin);if(u.startsWith("blob:"))return r.continue();if(!u.startsWith(origin+"/"))return r.abort();const q=new URL(u).pathname;
 if(q.startsWith("/jobs/"))return r.fulfill({path:path.join(dist,"app.html"),contentType:"text/html"});
+if(q==="/api/health")return r.fulfill({json:{limits:{maxUploadBytes:1048576,maxDurationSeconds:900}}});
 if(q==="/api/auth/session")return r.fulfill({json:{enabled:true,authenticated:true,user:{id:"1",login:"fixture"},legacyJobCount:0}});
 if(q.startsWith("/api/my/jobs"))return r.fulfill({json:{jobs:[]}});
 if(q.startsWith("/api/jobs/"))return r.fulfill({json:{id:jobId,status:"done",source:"upload",createdAt:1760000000000,owned:true,visibility:"private",result:{title:lang==="zh"?"一份具有较长名称的字幕学习记录":"A long multilingual caption workshop title",videoUrl:"/koma-coast.mp4?v=2",durationMs:12000,summary:"Original notes",frames:[],tags:[],chapters:[],transcript:[{startMs:0,endMs:2900,text:"Opening"},{startMs:3000,endMs:5900,text:"Next cue"}]}}});
@@ -37,6 +68,7 @@ await p.locator(".account-trigger").click();assert(await p.locator(".account-pan
 {
  await p.locator(".workspace-nav button").nth(1).press("Enter");await p.locator(".workspace-library").waitFor();
  await p.locator(".workspace-nav button").nth(0).press("Enter");await p.locator(".workspace-compose").waitFor();
+ if(width===375&&mode==="light")await checkSourceLanguage(p,lang);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 }
 console.log(JSON.stringify({width,lang,mode,...report,errors,accountOpened:true}));await context.close();

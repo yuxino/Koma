@@ -63,14 +63,38 @@ export function PublicHeader({ language, guide = false, onSampleLanguage }: { la
     // Keep the same media element and reading position while the translated hero reflows.
     markLocaleChoice(event.nativeEvent, { current: language, locale: event.currentTarget.lang });
     event.preventDefault();
-    const keepPosition = window.scrollY > 0 || window.location.hash === "#sample" || Boolean(sample.querySelector("video")?.currentTime);
+    const video = sample.querySelector("video");
+    const keepPosition = window.scrollY > 0 || window.location.hash === "#sample" || Boolean(video?.currentTime);
+    const anchor = video ?? sample;
+    const before = anchor.getBoundingClientRect().top;
+    header.current?.querySelector<HTMLElement>(".language-picker summary")?.focus({ preventScroll: true });
     rememberSamplePosition();
     window.history.pushState(null, "", publicPath(next) + (window.location.hash === "#sample" ? "#sample" : ""));
     flushSync(() => onSampleLanguage(next));
     if (header.current) confirmPublicLanguage(header.current);
-    if (keepPosition) window.scrollBy({ top: sample.getBoundingClientRect().top - top, behavior: "instant" });
-    rememberSamplePosition();
-    header.current?.querySelector<HTMLElement>(".language-picker summary")?.focus({ preventScroll: true });
+    // The summary can wrap to a different number of lines. Anchor the picture
+    // after layout, before paint, without forcing layout in the click handler.
+    const align = () => {
+      if (!anchor.isConnected) return;
+      const shift = keepPosition ? anchor.getBoundingClientRect().top - before : 0;
+      // A reader can also scroll the caption into the bottom edge by hand.
+      // Move only the confirmation in that case, leaving the video in place.
+      const notice = document.querySelector<HTMLElement>(".locale-arrival");
+      const line = sample.querySelector(".sample-lines")?.getBoundingClientRect();
+      if (notice && line && line.top - shift < window.innerHeight &&
+          line.bottom - shift > notice.getBoundingClientRect().top - 6) {
+        notice.style.top = (header.current?.getBoundingClientRect().bottom ?? 0) + 8 + "px";
+        notice.style.bottom = "auto";
+      }
+      if (shift) window.scrollBy({ top: shift, behavior: "instant" });
+      rememberSamplePosition();
+    };
+    if (typeof ResizeObserver === "undefined") return align();
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      align();
+    });
+    observer.observe(anchor);
   }
   const sections = <>
     <a href={guide ? "#sign-in" : "#steps"}>{zh ? "开始使用" : "Get started"}</a>
