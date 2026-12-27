@@ -34,6 +34,9 @@ describe("public caption sample", () => {
     expect(html).toContain(language === "zh" ? "无声示例 · 12 秒" : "Silent sample · 12s");
     expect(html).toContain("aria-pressed=\"true\"");
     expect(html).toContain("sample-caption-query");
+    expect(html).toContain(language === "zh" ? "按画面定位" : "Jump to a scene");
+    expect(html).toContain(language === "zh" ? "00:04 · 铁道" : "00:04 · Railway");
+    expect(html).not.toContain("sample-locator");
     expect(html).toContain(language === "zh" ? "修订副本" : "Edit a copy");
     expect(html).toContain(language === "zh" ? "手写字幕" : "Scripted captions");
     expect(html).toContain('data-sample-ready="false"');
