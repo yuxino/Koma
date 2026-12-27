@@ -402,9 +402,6 @@
 @media (prefers-reduced-motion:no-preference) {
   .sample-keyword { animation:koma-expose 420ms 350ms cubic-bezier(.21,.73,.28,1) backwards; }
   .sample-reel i { transition:transform 470ms cubic-bezier(.22,.8,.24,1); }
-  .sample-reel button::before { animation:koma-expose 640ms 150ms cubic-bezier(.21,.73,.28,1) backwards; }
-  .sample-reel button:nth-child(2)::before { animation-delay:275ms; }
-  .sample-reel button:nth-child(3)::before { animation-delay:400ms; }
   .sample-locator {
     display:block; position:absolute; inset:10px 10px auto; height:40%;
     pointer-events:none; color:white; animation:koma-lock 1350ms both;
@@ -432,4 +429,12 @@
   .koma-home .family-hero .family-primary { gap:6px; padding-inline:12px; font-size:14px; }
   .koma-home .family-actions .koma-try { gap:5px; font-size:13px; }
   .koma-home .family-actions { column-gap:12px; }
+}
+
+.sample-summary { display:grid; gap:4px; padding:6px 0; }
+.sample-summary strong { color:var(--body-copy); font-size:12px; }
+.koma-sample .sample-summary p { padding:0; color:var(--ink); font-size:15px; line-height:1.4; }
+.koma-sample .sample-summary button {
+  display:flex; align-items:center; gap:4px; justify-self:start;
+  padding:0 4px; text-decoration:underline; text-underline-offset:3px; font-size:14px; font-weight:600;
 }

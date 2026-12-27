@@ -17,6 +17,9 @@ const sampleCopy = {
     placeholder: "Search captions", keyword: "train", clear: "Clear search",
     noMatches: "No matches. Try “train”.",
     export: "Download sample SRT", loading: "Video unavailable. You can still search and export the captions.",
+    summary: "Handwritten summary · No model call",
+    finding: "After a train passes along the coast, the film closes on a sunset by the lighthouse.",
+    verify: "Watch the ending",
     chapters: ["Shore", "Railway", "Sunset"]
   },
   zh: {
@@ -24,6 +27,9 @@ const sampleCopy = {
     placeholder: "搜索字幕", keyword: "电车", clear: "清空搜索",
     noMatches: "没找到。试试「电车」。",
     export: "下载示例 SRT", loading: "视频暂时不可用。仍可搜索和导出示例字幕。",
+    summary: "手写摘要示例 · 不调用模型",
+    finding: "沿海电车驶过后，镜头从铁道转向灯塔，以海上日落收尾。",
+    verify: "核对结尾",
     chapters: ["海边", "铁道", "日落"]
   }
 } as const;
@@ -84,6 +90,9 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     setSearch(null);
     const match = matchingSampleLines(language, copy.keyword)[0];
     if (match) seek(match.seconds);
+    revealEvidence();
+  }
+  function revealEvidence() {
     requestAnimationFrame(() => {
       sample.current?.scrollIntoView({ block: "nearest" });
       sample.current?.querySelector<HTMLButtonElement>('.sample-lines [aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -113,6 +122,15 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
       <h2 id="welcome-sample-title">{copy.title}</h2>
       <span>{copy.sample}</span>
     </header>
+    <div className="sample-summary">
+      <strong>{copy.summary}</strong>
+      <p>{copy.finding}</p>
+      <button type="button" disabled={!interactive} onClick={() => {
+        setQuery("");
+        seek(sampleLines[2].seconds);
+        revealEvidence();
+      }}><Icon name="arrow-up-right" size={16} />{copy.verify} · {timeLabel(sampleLines[2].seconds)}</button>
+    </div>
     <div className="sample-monitor">
       <SamplePlayer ref={player} language={language} interactive={interactive} title={copy.title}
         lines={sampleLines} failure={copy.loading} onChapter={setActive} />

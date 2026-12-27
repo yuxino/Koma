@@ -33,6 +33,8 @@ describe("public caption sample", () => {
     expect(html).toContain(language === "zh" ? "海边一日" : "A Day by the Sea");
     expect(html).toContain(language === "zh" ? "无声示例 · 12 秒" : "Silent sample · 12s");
     expect(html).toContain("aria-pressed=\"true\"");
+    expect(html).toContain(language === "zh" ? "手写摘要示例 · 不调用模型" : "Handwritten summary · No model call");
+    expect(html).toContain(language === "zh" ? "核对结尾 · 00:08" : "Watch the ending · 00:08");
     expect(html).toContain("sample-caption-query");
     expect(html).toContain(language === "zh" ? "按画面定位" : "Jump to a scene");
     expect(html).toContain(language === "zh" ? "00:04 · 铁道" : "00:04 · Railway");

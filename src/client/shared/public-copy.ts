@@ -6,8 +6,8 @@ export interface PublicUseCase { title: string; text: string }
 
 export const publicCopy = {
   en: {
-    h1: "Search captions. Jump to the clip.",
-    description: "Summarize a local video, check key frames and search the transcript. Jump to the exact moment and download SRT subtitles.",
+    h1: "AI video summaries. Check the source.",
+    description: "Upload a video for AI analysis. Check the summary against key frames, search captions and export SRT. Your configured providers may charge for analysis.",
     login: "Continue with GitHub",
     loginNote: "Public profile only. No repository access requested.",
     loginUnavailable: "Sign-in is temporarily unavailable.",
@@ -63,8 +63,8 @@ export const publicCopy = {
     ]
   },
   zh: {
-    h1: "搜视频字幕，跳到那一秒。",
-    description: "上传本地视频，生成摘要、章节和可搜索的字幕。跳回原片核对关键帧，下载 SRT 字幕。",
+    h1: "AI 总结视频，回原片核对。",
+    description: "上传本地视频，让 AI 分析画面和语音。对照关键帧核实摘要，搜索字幕并导出 SRT。实际分析需配置服务，可能产生费用。",
     login: "使用 GitHub 登录",
     loginNote: "只读取公开账号信息，不申请仓库权限。",
     loginUnavailable: "登录服务暂时不可用。",
