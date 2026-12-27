@@ -63,7 +63,7 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
   // Preserve any text the visitor already entered before hydration.
   useEffect(() => {
     if (searchInput.current?.value) setQuery(searchInput.current.value);
-    else if (window.location.hash === "#sample") trySearch();
+    else if (window.location.hash === "#sample") trySearch(true);
     setInteractive(true);
   }, []);
   const [active, setActive] = useState<number>(0);
@@ -86,15 +86,17 @@ export function PublicSample({ language, ref }: { language: Language; ref?: Ref<
     setActive(seconds);
     player.current?.pauseAt(seconds);
   }
-  function trySearch() {
+  function trySearch(direct = false) {
     setSearch(null);
     const match = matchingSampleLines(language, copy.keyword)[0];
     if (match) seek(match.seconds);
-    revealEvidence();
+    revealEvidence(direct);
   }
-  function revealEvidence() {
+  function revealEvidence(direct = false) {
     requestAnimationFrame(() => {
-      sample.current?.scrollIntoView({ block: "nearest" });
+      // A deep link opens on the matching frame, below the sticky navigation.
+      if (direct) sample.current?.querySelector(".sample-monitor")?.scrollIntoView({ block: "start" });
+      else sample.current?.scrollIntoView({ block: "nearest" });
       sample.current?.querySelector<HTMLButtonElement>('.sample-lines [aria-pressed="true"]')?.focus({ preventScroll: true });
     });
   }

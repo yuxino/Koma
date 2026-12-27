@@ -357,7 +357,7 @@
 }
 
 /* A contact sheet from the same three chapters as the transcript. */
-.sample-monitor { position:relative; }
+.sample-monitor { position:relative; scroll-margin-top:calc(var(--head-height) + 12px); }
 .sample-reel {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
   position:relative; background:var(--surface); border-inline:6px solid var(--surface);
@@ -437,4 +437,9 @@
 .koma-sample .sample-summary button {
   display:flex; align-items:center; gap:4px; justify-self:start;
   padding:0 4px; text-decoration:underline; text-underline-offset:3px; font-size:14px; font-weight:600;
+}
+
+/* Leave room for the language confirmation below the selected caption. */
+@media (max-width: 590px) {
+  .koma-sample { scroll-margin-block-end: calc(92px + env(safe-area-inset-bottom, 0px)); }
 }
