@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// Keep Vite 7's browser baseline for the app and standalone prerender scripts.
+export const browserTargets = ["chrome107", "edge107", "firefox104", "safari16"];
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -10,6 +13,7 @@ export default defineConfig({
     }
   },
   build: {
+    target: browserTargets,
     manifest: true,
     outDir: "dist",
     emptyOutDir: true

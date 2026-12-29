@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { build, createServer } from "vite";
+import { browserTargets } from "../vite.config.js";
 import { llmsFullTxt, llmsTxt, pageMetadata, PUBLIC_ORIGIN, sitemapXml, type PublicLanguage, type PublicPage } from "../src/client/shared/public-site.js";
 
 const template = await readFile("dist/index.html", "utf8");
@@ -36,7 +37,7 @@ const privateHead = `<script>
 // for another script request. The app also binds this handler if inline JS is disabled.
 const localeBuild = await build({
   configFile: false, publicDir: false, logLevel: "error",
-  build: { write: false, rollupOptions: {
+  build: { target: browserTargets, write: false, rolldownOptions: {
     input: "src/client/features/analyzer/early-locale.ts", output: { format: "iife" }
   } }
 });
@@ -46,7 +47,7 @@ if (!localeScript) throw new Error("Public pages need the early language handler
 // Isolate the tiny guide entry from the application, its session and its React runtime.
 const guideBuild = await build({
   configFile: false, publicDir: false, logLevel: "error",
-  build: { emptyOutDir: false, rollupOptions: { input: "src/client/features/analyzer/guide-header.ts" } }
+  build: { target: browserTargets, emptyOutDir: false, rolldownOptions: { input: "src/client/features/analyzer/guide-header.ts" } }
 });
 const guideScript = "output" in guideBuild && guideBuild.output.find(asset => asset.type === "chunk" && asset.isEntry);
 if (!guideScript) throw new Error("The static guide needs its navigation script.");
