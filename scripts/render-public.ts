@@ -60,7 +60,7 @@ const pages: Array<{ language: PublicLanguage; page: PublicPage; file: string; m
 
 // Render the same component and initial public state used by browser hydration.
 // No session, account, job, transcript, or runtime provider data enters this build.
-const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
+const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: "custom", logLevel: "error" });
 try {
   const { SessionShell } = await server.ssrLoadModule("/src/client/shared/SessionShell.tsx");
   const shell = renderToString(createElement(SessionShell));
