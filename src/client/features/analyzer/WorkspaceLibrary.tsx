@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LibraryMomentSearch } from "./LibraryMomentSearch.js";
 import { Icon } from "../../shared/Icon.js";
 import { formatTime } from "../../shared/format.js";
@@ -42,9 +42,12 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const removedDuringRefresh = useRef<Set<string> | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
-  const [error, setError] = useState("");
+  const [requestError, setError] = useState("");
+  const [deleteFailure, setDeleteFailure] = useState<{ id: string; message: string } | null>(null);
+  const error = requestError || (deleteFailure && translateServerError(deleteFailure.message, language));
   const shownJobs = useMemo(() => filterJobs(jobs, query, status), [jobs, query, status]);
 
   useEffect(() => {
@@ -55,15 +58,26 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
     async function refresh(initial: boolean) {
       if (fetching) return;
       fetching = true;
+      const removed = new Set<string>();
+      removedDuringRefresh.current = removed;
       try {
         const response = await fetch("/api/my/jobs", { cache: "no-store", signal: controller.signal });
+        if (controller.signal.aborted) return;
         if (response.status === 401) { onUnauthorized(); return; }
         const body = await response.json() as { jobs?: LibraryJob[]; error?: string };
         if (!response.ok) throw new Error(body.error || t.reload);
-        if (!controller.signal.aborted) { const next = body.jobs || []; hasActiveJobs = next.some(job => job.status === "queued" || job.status === "processing"); setJobs(next); setError(""); }
+        if (!controller.signal.aborted) {
+          // Keep other updates from the poll without restoring jobs deleted since it started.
+          const jobs = body.jobs || [];
+          const next = removed.size ? jobs.filter(job => !removed.has(job.id)) : jobs;
+          hasActiveJobs = next.some(job => job.status === "queued" || job.status === "processing");
+          setJobs(next);
+          setError("");
+        }
       } catch (cause) {
         if (!controller.signal.aborted) setError(translateServerError(cause instanceof Error ? cause.message : String(cause), language));
       } finally {
+        if (removedDuringRefresh.current === removed) removedDuringRefresh.current = null;
         fetching = false;
         if (initial && !controller.signal.aborted) setLoading(false);
       }
@@ -82,9 +96,15 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
 
   async function remove(id: string) {
     setDeletingId(id);
-    try { if (await onDelete(id)) setJobs((current) => current.filter((job) => job.id !== id)); }
-    catch (cause) { setError(translateServerError(cause instanceof Error ? cause.message : String(cause), language)); }
-    finally { setDeletingId(null); }
+    try {
+      if (await onDelete(id)) {
+        removedDuringRefresh.current?.add(id);
+        setDeleteFailure(current => current?.id === id ? null : current);
+        setJobs((current) => current.filter((job) => job.id !== id));
+      }
+    } catch (cause) {
+      setDeleteFailure({ id, message: cause instanceof Error ? cause.message : String(cause) });
+    } finally { setDeletingId(null); }
   }
 
   async function previewLegacy() {
@@ -120,7 +140,7 @@ export function WorkspaceLibrary({ language, onOpen, onDelete, onNew, onUnauthor
     {view === "moments" ? <LibraryMomentSearch language={language} onOpen={onOpen} onUnauthorized={onUnauthorized}/> : <>
     <div className="library-tools"><label className="library-search"><Icon name="search" size={20} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} /></label><div className="library-filters" role="group" aria-label={language === "zh" ? "任务状态" : "Job status"}>{(["all", "active", "done", "failed"] as const).map((item) => <button type="button" key={item} className={status === item ? "selected" : ""} aria-pressed={status === item} onClick={() => setStatus(item)}>{t[item]}</button>)}</div></div>
     <div className="library-count" aria-live="polite"><span>{shownJobs.length} {t.count}</span><span>{t.private}</span></div>
-    {error && <div className="library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => setRevision((value) => value + 1)}>{t.reload}</button></div>}
+    {error && <div className="library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={() => { setDeleteFailure(null); setRevision((value) => value + 1); }}>{t.reload}</button></div>}
     {loading ? <div className="library-empty" role="status">{t.loading}</div> : !jobs.length && !error ? <div className="library-empty"><h2>{t.empty}</h2><p>{t.emptyText}</p><button className="text-button" type="button" onClick={onNew}>{t.create}<Icon name="arrow-up-right" size={16} /></button></div> : !shownJobs.length && !error ? <div className="library-empty"><h2>{t.noMatches}</h2><button className="text-button" type="button" onClick={() => { setQuery(""); setStatus("all"); }}>{t.clear}</button></div> : <div className="library-rows">{shownJobs.map((item, index) => <article className="library-row" key={item.id} style={{ "--row-index": Math.min(index, 8) } as CSSProperties}><LibraryThumbnail key={item.thumbnailUrl || item.id} url={item.thumbnailUrl} /><button className="library-row-main" type="button" onClick={() => onOpen(item.id)}><span className="library-row-meta"><span className={`history-status ${item.status}`}><i />{t[item.status]}</span><span>{new Date(item.createdAt).toLocaleDateString(language === "zh" ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric" })}</span><span>{item.durationMs ? formatTime(item.durationMs) : item.source === "upload" ? t.upload : t.url}</span></span><h2>{item.title}</h2>{(item.summary || item.error) && <p className={item.error ? "row-error" : ""}>{item.status === "failed" && item.error ? translateServerError(item.error, language) : (item.summary || translateServerError(item.error, language))}</p>}{(item.status === "queued" || item.status === "processing") && <div className="library-progress"><span style={{ width: `${Math.min(100, Math.max(0, item.progress.percent))}%` }} /></div>}</button><div className="library-row-actions"><button className="library-open" type="button" aria-label={`${t.open}: ${item.title}`} onClick={() => onOpen(item.id)}><Icon name="arrow-up-right" size={21} /></button><button className="text-button" type="button" disabled={deletingId === item.id} onClick={() => void remove(item.id)}>{deletingId === item.id ? t.deleting : t.delete}</button></div></article>)}</div>}
     </>}
   </section>;
