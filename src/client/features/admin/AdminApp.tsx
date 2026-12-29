@@ -172,6 +172,7 @@ const copy = {
   }
 } as const;
 
+type AdminError = "" | "wrongPassword" | "expired" | "requestError" | Record<Language, string>;
 type Labels = typeof copy.en | typeof copy.zh;
 
 function initialLanguage(): Language {
@@ -187,7 +188,8 @@ export default function AdminApp() {
   const [sessionRetry, setSessionRetry] = useState(0);
   const { page, selectedJobId, fromAccount, showDetails, closeDetails, resetNavigation } = useAdminNavigation();
   const [refreshing, setRefreshing] = useState(false);
-  const [syncError, setSyncError] = useState("");
+  const [syncErrorState, setSyncError] = useState<AdminError>("");
+  const syncError = errorText(syncErrorState, language);
   const listRequest = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const [password, setPassword] = useState("");
@@ -207,10 +209,13 @@ export default function AdminApp() {
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<AdminJobDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
+  const [detailErrorState, setDetailError] = useState<AdminError>("");
+  const detailError = errorText(detailErrorState, language);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [actionError, setError] = useState<AdminError>("");
+  const [noticeKey, setNotice] = useState<"" | "saved" | "resetDone" | "removed">("");
+  const error = errorText(actionError, language);
+  const notice = noticeKey && t[noticeKey];
   const mutation = useRef<AbortController | null>(null);
   const expiry = useRef<AbortController | null>(null);
   const signingOut = useRef(false);
@@ -284,7 +289,7 @@ export default function AdminApp() {
     } catch (cause) {
       if (request.signal.aborted) return;
       checkExpiry(cause);
-      setSyncError(requestError(cause, t));
+      setSyncError(requestError(cause));
     } finally {
       if (listRequest.current === request) {
         listRequest.current = null;
@@ -317,7 +322,7 @@ export default function AdminApp() {
     expiry.current = request;
     void readAdminSession(AbortSignal.any([request.signal, AbortSignal.timeout(8000)]))
       .then(next => {
-        if (expiry.current === request && !request.signal.aborted && !next.authenticated) { endSession(next); setError(t.expired); }
+        if (expiry.current === request && !request.signal.aborted && !next.authenticated) { endSession(next); setError("expired"); }
       })
       .catch(() => { /* A transient network error does not confirm expiry. */ })
       .finally(() => { if (expiry.current === request) expiry.current = null; });
@@ -339,10 +344,10 @@ export default function AdminApp() {
     } catch (cause) {
       if (request.signal.aborted) return;
       if (url === "/api/admin/login" && cause instanceof HttpError && cause.status === 401) {
-        setPassword(""); setError(t.wrongPassword);
+        setPassword(""); setError("wrongPassword");
       } else {
         checkExpiry(cause);
-        setError(requestError(cause, t));
+        setError(requestError(cause));
       }
     } finally {
       if (mutation.current === request) { mutation.current = null; setBusy(false); }
@@ -352,7 +357,7 @@ export default function AdminApp() {
   function login(event: FormEvent) {
     event.preventDefault();
     void mutate<{ authenticated: boolean }>("/api/admin/login", adminMutation("POST", { password }), result => {
-      if (result?.authenticated !== true) { setError(t.requestError); return; }
+      if (result?.authenticated !== true) { setError("requestError"); return; }
       setPassword(""); setSession({ enabled: true, authenticated: true });
     });
   }
@@ -373,7 +378,7 @@ export default function AdminApp() {
     void mutate<ProviderSettings>("/api/admin/settings", adminMutation("PUT", {
       asr: stagePayload(forms.asr), vision: stagePayload(forms.vision)
     }), next => {
-      setSettings(next); setForms(formsFromSettings(next)); setNotice(t.saved);
+      setSettings(next); setForms(formsFromSettings(next)); setNotice("saved");
     });
   }
 
@@ -384,14 +389,14 @@ export default function AdminApp() {
     if (!confirm || changed) return;
     if (confirm === "reset") {
       void mutate<ProviderSettings>("/api/admin/settings/reset", adminMutation("POST"), next => {
-        setSettings(next); setForms(formsFromSettings(next)); setNotice(t.resetDone); setConfirm(null);
+        setSettings(next); setForms(formsFromSettings(next)); setNotice("resetDone"); setConfirm(null);
       });
       return;
     }
     const { id } = confirm;
     void mutate("/api/admin/jobs/" + encodeURIComponent(id), adminMutation("DELETE"), () => {
       setJobs(current => current?.filter(job => job.id !== id) ?? null);
-      setConfirm(null); setNotice(t.removed);
+      setConfirm(null); setNotice("removed");
       setExpandedJobId(current => current === id ? null : current);
       if (adminPage(window.location.hash) === "jobs") void loadPage(true);
     });
@@ -418,7 +423,7 @@ export default function AdminApp() {
     } catch (cause) {
       if (request.signal.aborted) return;
       checkExpiry(cause);
-      setDetailError(requestError(cause, t));
+      setDetailError(requestError(cause));
     } finally { if (!request.signal.aborted) setDetailLoading(false); }
   }
 
@@ -851,13 +856,18 @@ class HttpError extends Error {
 }
 
 
-function requestError(value: unknown, t: Labels): string {
-  if (!(value instanceof HttpError)) return t.requestError;
+function errorText(error: AdminError, language: Language): string {
+  return typeof error === "string" ? error && copy[language][error] : error[language];
+}
+
+function requestError(value: unknown): AdminError {
+  if (!(value instanceof HttpError)) return "requestError";
   // Prefer the service's known localized messages; never print arbitrary response bodies.
   const text = diagnosticText(value.message);
   const english = translateServerError(text, "en", { preserveUnknown: true });
-  if (english && english !== text) return t === copy.zh ? text : english;
-  return t.requestError + " (HTTP " + value.status + ")";
+  if (english && english !== text) return { zh: text, en: english };
+  const suffix = " (HTTP " + value.status + ")";
+  return { zh: copy.zh.requestError + suffix, en: copy.en.requestError + suffix };
 }
 
 
