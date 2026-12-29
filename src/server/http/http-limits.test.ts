@@ -103,6 +103,41 @@ describe("HTTP body limits", () => {
     expect(job.analysisSpec).toEqual({ instruction: "Extract product names", outputSchema: { products: [] }, artifactFormats: ["json"] });
   });
 
+  it("keeps all trailing analysis fields when they arrive in a later TCP write", async () => {
+    const boundary = "koma-split-tail-boundary";
+    const head = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="split.mp4"\r\nContent-Type: video/mp4\r\n\r\n`),
+      Buffer.alloc(70 * 1024, 65),
+      Buffer.from(`\r\n--${boundary}\r\nContent-Disposition: form-data; name="instruction"\r\n\r\nExtract product names\r\n--${boundary}\r\n`)
+    ]);
+    const tail = Buffer.from(
+      `Content-Disposition: form-data; name="outputSchema"\r\n\r\n{"products":[]}\r\n--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="artifactFormats"\r\n\r\njson\r\n--${boundary}--\r\n`
+    );
+    const result = await new Promise<{ status: number; jobId?: string }>((resolve, reject) => {
+      const req = httpRequest(`${baseUrl}/api/analyze/upload`, {
+        method: "POST",
+        headers: {
+          ...uploadHeaders,
+          "content-type": `multipart/form-data; boundary=${boundary}`,
+          "content-length": String(head.length + tail.length)
+        }
+      });
+      req.once("response", (reply) => {
+        let body = "";
+        reply.on("data", (chunk) => { body += chunk; });
+        reply.once("end", () => resolve({ status: reply.statusCode!, ...JSON.parse(body) }));
+      });
+      req.once("error", reject);
+      req.write(head);
+      setTimeout(() => req.end(tail), 10);
+    });
+    expect(result.status).toBe(202);
+    await waitForTerminalJob(result.jobId!);
+    const job = await (await fetch(`${baseUrl}/api/jobs/${result.jobId}`, { headers: uploadHeaders })).json();
+    expect(job.analysisSpec).toEqual({ instruction: "Extract product names", outputSchema: { products: [] }, artifactFormats: ["json"] });
+  });
+
   it("rejects invalid fields after the file and removes the provisional job", async () => {
     const form = videoForm();
     form.append("outputSchema", "invalid JSON");
