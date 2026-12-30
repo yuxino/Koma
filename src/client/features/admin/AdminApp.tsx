@@ -212,10 +212,17 @@ export default function AdminApp() {
   const [detailErrorState, setDetailError] = useState<AdminError>("");
   const detailError = errorText(detailErrorState, language);
   const [busy, setBusy] = useState(false);
-  const [actionError, setError] = useState<AdminError>("");
-  const [noticeKey, setNotice] = useState<"" | "saved" | "resetDone" | "removed">("");
-  const error = errorText(actionError, language);
-  const notice = noticeKey && t[noticeKey];
+  const [feedback, setFeedback] = useState<{
+    page: typeof page | null;
+    error?: AdminError;
+    notice?: "saved" | "resetDone" | "removed";
+  } | null>(null);
+  const visibleFeedback = feedback?.page === (session?.authenticated ? page : null) ? feedback : null;
+  const error = errorText(visibleFeedback?.error ?? "", language);
+  const notice = visibleFeedback?.notice ? t[visibleFeedback.notice] : "";
+  function clearError() {
+    setFeedback(current => current?.page === page && current.error ? null : current);
+  }
   const mutation = useRef<AbortController | null>(null);
   const expiry = useRef<AbortController | null>(null);
   const signingOut = useRef(false);
@@ -244,7 +251,7 @@ export default function AdminApp() {
 
   useEffect(() => {
     if (!session?.authenticated) return;
-    setSyncError(""); setError(""); setNotice(""); setExpandedJobId(null); setConfirm(null);
+    setSyncError(""); setExpandedJobId(null); setConfirm(null);
     if (page !== "providers" || !settings) void loadPage(true);
     const refresh = () => {
       if (document.hidden || mutation.current) return;
@@ -256,6 +263,8 @@ export default function AdminApp() {
     return () => {
       document.removeEventListener("visibilitychange", refresh);
       window.clearInterval(timer);
+      // A response arriving after navigation belongs to the page that started it.
+      setFeedback(current => current?.page === page ? null : current);
       listRequest.current?.abort();
       listRequest.current = null;
     };
@@ -308,7 +317,7 @@ export default function AdminApp() {
     setSession(next);
     setSettings(null); setForms(null); setJobs(null); setUsers(null);
     setExpandedJobId(null); resetNavigation(); setConfirm(null); setJobDetail(null);
-    setSyncError(""); setError(""); setNotice(""); setPassword("");
+    setSyncError(""); setFeedback(null); setPassword("");
     setJobQuery(""); setUserQuery(""); setStatusFilter("all"); setOwner(null); setAccountLink(false);
   }
 
@@ -322,7 +331,7 @@ export default function AdminApp() {
     expiry.current = request;
     void readAdminSession(AbortSignal.any([request.signal, AbortSignal.timeout(8000)]))
       .then(next => {
-        if (expiry.current === request && !request.signal.aborted && !next.authenticated) { endSession(next); setError("expired"); }
+        if (expiry.current === request && !request.signal.aborted && !next.authenticated) { endSession(next); setFeedback({ page: null, error: "expired" }); }
       })
       .catch(() => { /* A transient network error does not confirm expiry. */ })
       .finally(() => { if (expiry.current === request) expiry.current = null; });
@@ -333,7 +342,7 @@ export default function AdminApp() {
     if (mutation.current) return;
     const request = new AbortController();
     mutation.current = request;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setFeedback(null);
     try {
       const result = await fetchJson<T>(url, { ...init, signal: AbortSignal.any([request.signal, AbortSignal.timeout(30000)]) });
       if (request.signal.aborted) return;
@@ -344,10 +353,10 @@ export default function AdminApp() {
     } catch (cause) {
       if (request.signal.aborted) return;
       if (url === "/api/admin/login" && cause instanceof HttpError && cause.status === 401) {
-        setPassword(""); setError("wrongPassword");
+        setPassword(""); setFeedback({ page: null, error: "wrongPassword" });
       } else {
         checkExpiry(cause);
-        setError(requestError(cause));
+        setFeedback({ page: session?.authenticated ? page : null, error: requestError(cause) });
       }
     } finally {
       if (mutation.current === request) { mutation.current = null; setBusy(false); }
@@ -357,7 +366,7 @@ export default function AdminApp() {
   function login(event: FormEvent) {
     event.preventDefault();
     void mutate<{ authenticated: boolean }>("/api/admin/login", adminMutation("POST", { password }), result => {
-      if (result?.authenticated !== true) { setError("requestError"); return; }
+      if (result?.authenticated !== true) { setFeedback({ page: null, error: "requestError" }); return; }
       setPassword(""); setSession({ enabled: true, authenticated: true });
     });
   }
@@ -378,7 +387,7 @@ export default function AdminApp() {
     void mutate<ProviderSettings>("/api/admin/settings", adminMutation("PUT", {
       asr: stagePayload(forms.asr), vision: stagePayload(forms.vision)
     }), next => {
-      setSettings(next); setForms(formsFromSettings(next)); setNotice("saved");
+      setSettings(next); setForms(formsFromSettings(next)); setFeedback({ page, notice: "saved" });
     });
   }
 
@@ -389,14 +398,14 @@ export default function AdminApp() {
     if (!confirm || changed) return;
     if (confirm === "reset") {
       void mutate<ProviderSettings>("/api/admin/settings/reset", adminMutation("POST"), next => {
-        setSettings(next); setForms(formsFromSettings(next)); setNotice("resetDone"); setConfirm(null);
+        setSettings(next); setForms(formsFromSettings(next)); setFeedback({ page, notice: "resetDone" }); setConfirm(null);
       });
       return;
     }
     const { id } = confirm;
     void mutate("/api/admin/jobs/" + encodeURIComponent(id), adminMutation("DELETE"), () => {
       setJobs(current => current?.filter(job => job.id !== id) ?? null);
-      setConfirm(null); setNotice("removed");
+      setConfirm(null); setFeedback({ page, notice: "removed" });
       setExpandedJobId(current => current === id ? null : current);
       if (adminPage(window.location.hash) === "jobs") void loadPage(true);
     });
@@ -433,7 +442,7 @@ export default function AdminApp() {
   }
 
   function updateStage(stage: StageName, patch: Partial<ProviderForm>) {
-    setNotice("");
+    setFeedback(current => current?.notice ? null : current);
     setForms((current) => current ? { ...current, [stage]: { ...current[stage], ...patch } } : current);
   }
 
@@ -514,7 +523,7 @@ export default function AdminApp() {
           </button>}
         </div>
         {!confirm && error && <div className="admin-error" role="alert">{error}
-          <button type="button" className="modal-close" aria-label={t.closeDetails} onClick={() => setError("")}><Icon name="close" /></button>
+          <button type="button" className="modal-close" aria-label={t.closeDetails} onClick={clearError}><Icon name="close" /></button>
         </div>}
         {syncError && <div className="admin-error" role="alert">
           {loaded ? t.refreshError : syncError}
@@ -526,7 +535,7 @@ export default function AdminApp() {
             title={t[stage]} disabled={busy} value={forms[stage]} options={settings.options[stage]} t={t}
             onChange={(patch) => updateStage(stage, patch)} onSelect={(provider) => selectProvider(stage, provider)} />)}
           <div className="provider-actions">
-            <button className="secondary-button" type="button" onClick={() => { setError(""); setConfirm("reset"); }} disabled={busy}>{t.reset}</button>
+            <button className="secondary-button" type="button" onClick={() => { clearError(); setConfirm("reset"); }} disabled={busy}>{t.reset}</button>
             <span role="status">{notice || (dirty ? t.changes : "")}</span>
             <button className="primary-button" type="submit" disabled={busy || !dirty}>{busy ? t.saving : t.save}</button>
           </div>
@@ -582,7 +591,7 @@ export default function AdminApp() {
             <tbody>{visibleJobs.map((job) => <AdminJobRows key={job.id} job={job} language={language} t={t} videoLabels={videoLabels}
               expanded={expandedJobId === job.id} onTogglePlay={() => setExpandedJobId((current) => current === job.id ? null : job.id)}
               onDetails={(button) => { setExpandedJobId(null); showDetails(job.id, button); }}
-              onDelete={() => { setError(""); setConfirm(job); }} />)}
+              onDelete={() => { clearError(); setConfirm(job); }} />)}
               {!visibleJobs.length && <tr><td className="empty-cell" colSpan={5}>
                 {hasFilters ? t.noMatches : t.empty}
               </td></tr>}
@@ -594,7 +603,7 @@ export default function AdminApp() {
       loading={detailLoading} error={detailError} language={language} t={t} jobId={selectedJobId} jobTitle={selectedJob?.title}
       videoLabels={videoLabels} onClose={closeDetails} onRetry={() => void loadDetail(selectedJobId)} />}
     {session.authenticated && confirm && <ConfirmAction target={confirm} t={t} busy={busy} error={error} changed={changed}
-      onClose={() => { if (!busy) { setConfirm(null); setError(""); } }} onConfirm={confirmAction} />}
+      onClose={() => { if (!busy) { setConfirm(null); clearError(); } }} onConfirm={confirmAction} />}
   </div>;
 }
 

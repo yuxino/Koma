@@ -124,3 +124,38 @@ it("ignores a previous jobs response after visiting accounts and returning", asy
   expect(get("tbody").textContent).toContain("Latest");
   expect(get("tbody").textContent).not.toContain("Obsolete");
 });
+
+it.each([200, 503])("keeps a delayed %i save result on the providers page", async status => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  const mock = { provider: "mock", model: "", baseUrl: "" };
+  const next = { provider: "test", model: "demo", baseUrl: "https://example.invalid" };
+  const settings = {
+    source: "admin", providers: { asr: mock, vision: mock },
+    options: { asr: ["mock", "test"], vision: ["mock"] }, presets: { asr: { test: next }, vision: {} }
+  };
+  const pending = deferredResponse();
+  const navigate = async (page: string) => act(async () => {
+    history.replaceState(null, "", "#admin-" + page);
+    window.dispatchEvent(new Event("hashchange"));
+  });
+  await mount("providers", Response.json(settings), pending.promise);
+  await act(async () => {
+    const select = document.querySelector("select")!;
+    select.value = "test";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click(".provider-actions [type=submit]");
+  expect(fetchMock.mock.calls[2]).toMatchObject(["/api/admin/settings", { method: "PUT" }]);
+  fetchMock.mockResolvedValueOnce(Response.json({ jobs: [] }));
+  await navigate("jobs");
+  expect(get(".admin-job-table")).toBeTruthy();
+  const result = status === 200 ? { ...settings, providers: { asr: next, vision: mock } } : { error: "synthetic" };
+  await act(async () => pending.resolve(Response.json(result, { status })));
+  expect.soft(document.querySelector(".admin-context [role=status], .admin-main [role=alert]")).toBeNull();
+  await navigate("providers");
+  expect(document.querySelector("select")!.value).toBe("test");
+  expect(get(".provider-actions [type=submit]").hasAttribute("disabled")).toBe(status === 200);
+  expect(document.querySelector(status === 200 ? ".provider-actions [role=status]" : "[role=alert]")?.textContent)
+    .toBe(status === 200 ? "Provider settings saved." : "Request failed. Try again. (HTTP 503)");
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+});
